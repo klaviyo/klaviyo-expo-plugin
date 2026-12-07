@@ -11,6 +11,7 @@
   - [Configuration](#configuration)
     - [Plugin props](#plugin-props)
     - [Required config values](#required-config-values)
+  - [Native iOS SDK source](#native-ios-sdk-source)
   - [Universal Links](#universal-links)
     - [iOS Setup](#ios-setup)
     - [Android Setup](#android-setup)
@@ -80,6 +81,7 @@ stated here so a working project on `35` is not told it is unsupported.
 
 - Minimum Deployment Target `15.1+` (the floor declared by the plugin's pod). Expo SDK 56 and later require an app deployment target of `16.4`
 - Apple Push Notification Service (APNs) set up
+- CocoaPods. The plugin adds the Klaviyo `Specs/` source to your Podfile for you (see [Native iOS SDK source](#native-ios-sdk-source)).
 
 > **⚠️ Important Note for Federated Apple Developer Accounts:** If you're using a federated Apple Developer account, you'll need to provide an ASC API token with Admin access. While Expo supports federated accounts through ASC API tokens, the EAS CLI cannot directly log into federated accounts for credential management. See [Expo's documentation on federated accounts](https://docs.expo.dev/app-signing/apple-developer-program-roles-and-permissions/#federated-apple-developer-accounts) for more details.
 
@@ -227,6 +229,36 @@ In addition, this plugin adds a `KlaviyoNotificationServiceExtension` target to 
 ]
 ```
 to the `extra.eas.build.experimental.ios` body of your app config where `{YOUR_BUNDLE_ID}` is your own app's bundle id. (See [our example](https://github.com/klaviyo/klaviyo-expo-plugin/blob/d00e12aca1b4c077a9803f4d0c62d2b2e174ce79/example/app.json#L62-L82) app config.)
+
+## Native iOS SDK source
+
+CocoaPods trunk is read-only, so native iOS SDK releases after 5.6.0 are served from the `Specs/` folder of the [klaviyo-swift-sdk](https://github.com/klaviyo/klaviyo-swift-sdk) repository, as a CocoaPods source. This is a legacy install path that runs until the May 2027 release.
+
+You don't need to do anything. When you run `npx expo prebuild`, the plugin writes this block at the top of `ios/Podfile`:
+
+```ruby
+# @klaviyo-legacy-pods begin
+source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
+source 'https://cdn.cocoapods.org/'
+# @klaviyo-legacy-pods end
+```
+
+- The two `source` lines let CocoaPods find the native SDK. The second line is still needed because `AnyCodable-FlightSchool` lives on trunk.
+- `klaviyo-react-native-sdk` installs the native SDK as CocoaPods by default, and this plugin's own module shares that copy.
+- Running `prebuild` again replaces the block, so edit your Podfile outside the markers.
+- Older versions of `klaviyo-react-native-sdk` get native SDK 5.6.0 or earlier from trunk, which the source lines don't change, so the block is safe to leave in.
+- Do not set `KLAVIYO_NATIVE_VIA_SPM` in an Expo app. The RN SDK's Swift Package Manager opt-in can't be shared with this plugin's module yet.
+
+If you manage `ios/Podfile` yourself and don't run the plugin's prebuild step, add the same lines to the top of your Podfile.
+
+### Which native version you get
+
+CocoaPods merges the versions from all the sources in the Podfile and picks the newest one that satisfies each dependency. Trunk's newest Klaviyo release is 5.6.0, so a version from `Specs/` always wins over trunk.
+
+- **The RN SDK's pods are pinned exactly.** `klaviyo-react-native-sdk` depends on one exact native version, so the app gets that version.
+- **The extension pod is not pinned.** The plugin adds `pod 'KlaviyoSwiftExtension'` with no version, so a fresh install resolves it to the newest version in `Specs/`. That can be newer than the exact version the RN SDK pins for the app. The two native versions then differ, for example the app on 5.7.0 and the extension on 5.7.2. There is no plugin option to pin it yet. If you keep a committed `ios/` folder, you can pin the line in `ios/Podfile` to the RN SDK's native version (the plugin leaves a line that is already there as written). With `npx expo prebuild --clean`, or any workflow that regenerates `ios/`, the Podfile is rewritten and a pin you added is lost.
+- **A machine with an older copy of the source won't see a newly published version.** CocoaPods keeps a local copy of the `Specs/` source and does not refresh it on a plain `pod install`. Run `pod install --repo-update` to pick up a version published since. A clean build, such as an EAS build or a fresh CI runner, fetches the source from scratch and gets the newest version.
+- **An existing `Podfile.lock` keeps its versions.** To move to a newer version, run `pod update KlaviyoSwiftExtension` (and the RN SDK's Klaviyo pods if the RN SDK was upgraded). `prebuild --clean` removes the old lockfile along with `ios/`.
 
 ## Universal Links
 
@@ -563,7 +595,11 @@ Common issues and solutions:
    - Verify Expo SDK version compatibility
    - Check native dependencies
   
-4. **EAS Errors**
+4. **iOS pod install errors about KlaviyoSwift**
+   - `None of your spec sources contain a spec satisfying the dependency: KlaviyoSwift`: the Klaviyo source lines are missing from `ios/Podfile`. Run `npx expo prebuild --clean --platform ios` and check that the file begins with the `@klaviyo-legacy-pods` block. `pod repo update` does not help.
+   - `Redefinition of module 'KlaviyoSwift'`, or duplicate symbol errors: the RN SDK linked the native SDK through Swift Package Manager (`KLAVIYO_NATIVE_VIA_SPM`) next to the plugin's CocoaPods copy. Remove that setting. See [Native iOS SDK source](#native-ios-sdk-source).
+
+5. **EAS Errors**
    - (iOS) Check your Identifiers in the Apple Developer Console and ensure the main app target has Push Notifications and App Group capabilities checked, and your Notification Service Extension target has App Groups capability checked. Check that both App Group capabilities have the app group name with the appended `.KlaviyoNotificationServiceExtension.shared` suffix
    - (iOS) You should have two different provisioning profiles generated for this project. One for the main target, one for the Notification Service Extension.
    - (iOS) Ensure the correct provisioning profiles are being recognized by EAS, and declare the Notification Service Extension in the `extra.eas.build.experimental.ios.appExtensions` of your app config as mentioned [here](https://docs.expo.dev/build-reference/app-extensions/#managed-projects-experimental-support)
