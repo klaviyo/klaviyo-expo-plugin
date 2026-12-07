@@ -45,7 +45,7 @@ The plugin is designed to work with the [klaviyo-react-native-sdk](https://githu
 ### Expo
 
 - Your Expo app needs to be run as a [development build](https://docs.expo.dev/develop/development-builds/introduction/). This plugin will not work in Expo Go.
-- **Supported: Expo SDK 54 through 57.** That matches Expo's own documented support window. SDK 57 is the primary target.
+- **Supported: Expo SDK 54 through 58.** That matches Expo's own documented support window. SDK 57 is the primary target.
 - SDK 52 and 53 are covered by CI and did build and launch in testing, but are **not** a support commitment. Expo no longer documents them.
 - The `expo` peer range is `*`, following [Expo's guidance for library authors](https://docs.expo.dev/modules/existing-library/). npm will therefore not block installation on any SDK. **The table below is the support statement, not the peer range.** On an older unsupported SDK the plugin prints a warning during `expo prebuild`. There is no upper ceiling, so a newer SDK never warns.
 
@@ -60,6 +60,7 @@ The plugin is designed to work with the [klaviyo-react-native-sdk](https://githu
 | `55.0.x` | **Supported** | Compiled and launched, iOS + Android |
 | `56.0.x` | **Supported** | Compiled and launched, iOS + Android |
 | `57.0.x` | **Supported** (primary target) | Compiled and launched, iOS + Android |
+| `58.x` | **Supported** | Compiled and launched, iOS + Android |
 
 > **Why older SDKs are unsupported.** **SDK 50 and 51:** `klaviyo-react-native-sdk` pulls `klaviyo-android-sdk`, which strictly requires `androidx.core` 1.16.0. That needs compileSdk 35 and Android Gradle Plugin 8.6, while SDK 50 and 51 ship compileSdk 34 and AGP 8.1 to 8.2. No Android build is possible on those SDKs, and no plugin setting avoids it. **SDK 49 and older:** Expo autolinking in those versions does not understand the `apple` platform key this plugin uses, so its native iOS module is dropped without any error. Prebuild succeeds and the app builds, but push notification handling is never installed. Use SDK 54 or newer.
 
