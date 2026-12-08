@@ -278,9 +278,9 @@ const withKlaviyoPodfileEnvVars: ConfigPlugin<KlaviyoPluginIosProps> = (config, 
         // CocoaPods source for the native SDK (until the May 2027 release): releases after 5.6.0
         // are served from klaviyo-swift-sdk's Specs/ folder, not CocoaPods trunk. The block is
         // delimited so a re-run of prebuild replaces it (or removes it, when it is no longer
-        // needed) instead of adding a second copy. See ios.legacyPodsSource.
+        // needed) instead of adding a second copy.
         podfileContent = podfileContent.replace(/# @klaviyo-legacy-pods begin[\s\S]*?# @klaviyo-legacy-pods end\n?/g, '');
-        const legacyPods = resolveLegacyPodsSource(props.legacyPodsSource, config.modRequest.projectRoot);
+        const legacyPods = resolveLegacyPodsSource(config.modRequest.projectRoot);
         const legacyPodsBlock = legacyPods.url
           ? [
               '# @klaviyo-legacy-pods begin',

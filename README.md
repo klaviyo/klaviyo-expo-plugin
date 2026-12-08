@@ -159,7 +159,6 @@ npx expo prebuild
 |`ios.formsEnabled`| boolean | optional | Controls whether the full forms module (in-app forms rendering with WebView) is included on iOS. When `false`, sets the `KLAVIYO_INCLUDE_FORMS` Podfile ENV var to exclude the module. Default: `true`|
 |`ios.includeNotificationServiceExtension`| boolean | optional | Controls whether the Notification Service Extension (NSE) target is automatically set up. Set to `false` if you already have an NSE (e.g., from another SDK) to prevent conflicts — iOS only executes one NSE per app. Default: `true`|
 |`ios.automaticPushTokenForwarding`| boolean | optional | Forwards the APNs push token to Klaviyo automatically. Opt-in, because on iOS this relies on app-delegate swizzling. When `false`, call `Klaviyo.setPushToken(...)` yourself. Default: `false` |
-|`ios.legacyPodsSource`| boolean \| string | optional | Controls the Klaviyo CocoaPods source that native iOS SDK releases after 5.6.0 are installed from (see [Native iOS SDK source](#native-ios-sdk-source)). Unset adds it only when the installed `klaviyo-react-native-sdk` pins a native version newer than 5.6.0. `false` never adds it. `true` always adds it. A URL adds that source in place of the klaviyo-swift-sdk repository on GitHub, for a mirror. Default: unset|
 
 > **⚠️ Important:** The two `android.automaticPush*` props require `klaviyo-react-native-sdk` version
 > **2.5.0 or higher**, which bundles the native Android SDK that reads them. On older versions the
@@ -247,29 +246,11 @@ source 'https://cdn.cocoapods.org/'
 - The two `source` lines let CocoaPods find the native SDK. The second line is still needed because `AnyCodable-FlightSchool` lives on trunk.
 - `klaviyo-react-native-sdk` installs the native SDK as CocoaPods by default, and this plugin's own module shares that copy.
 - Running `prebuild` again replaces the block, so edit your Podfile outside the markers.
+- Each fresh `pod install` with the source clones the repository (about 48 MB). If your builds can't reach github.com, point git at a mirror with its `url.<mirror>.insteadOf` setting. The plugin has no option for this.
 - Older versions of `klaviyo-react-native-sdk` pin native SDK 5.6.0 or earlier, which CocoaPods trunk serves, so for them the plugin writes no block and removes one from an earlier prebuild. If the plugin can't read the version, for example because the package isn't installed yet, it writes the block.
 - Do not set `KLAVIYO_NATIVE_VIA_SPM` in an Expo app. The RN SDK's Swift Package Manager opt-in can't be shared with this plugin's module yet.
 
 If you manage `ios/Podfile` yourself and don't run the plugin's prebuild step, add the same lines to the top of your Podfile.
-
-### Configure the source
-
-Set `ios.legacyPodsSource` to change this:
-
-```json
-{
-  "plugins": [["klaviyo-expo-plugin", { "ios": { "legacyPodsSource": false } }]]
-}
-```
-
-| Value | Result |
-| --- | --- |
-| unset (default) | The block is written only when the installed `klaviyo-react-native-sdk` pins a native version newer than 5.6.0, or its version can't be read. |
-| `false` | No Klaviyo source is written. Use it if you add the source yourself, or your builds can't reach GitHub. A native version newer than 5.6.0 then fails `pod install` with `None of your spec sources contain a spec` until the source is available. |
-| `true` | The block is always written. |
-| `"https://…"` | The block is written with this URL in place of `https://github.com/klaviyo/klaviyo-swift-sdk.git`, for a mirror that carries the same `Specs/` folder and `s.source` tags. |
-
-The second line, `https://cdn.cocoapods.org/`, is written whenever the block is. Each fresh `pod install` with the source clones the repository (about 48 MB), so builds that don't need it are faster without it.
 
 ### Which native version you get
 

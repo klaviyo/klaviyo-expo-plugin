@@ -7,7 +7,6 @@
 import * as fs from 'fs';
 import {
   DEFAULT_LEGACY_PODS_SOURCE,
-  isValidLegacyPodsSourceUrl,
   needsLegacyPodsSource,
   parseNativeSdkVersion,
   readNativeSdkVersion,
@@ -109,61 +108,18 @@ describe('resolveLegacyPodsSource', () => {
 
   it('adds the default source when the installed SDK pins a version trunk does not have', () => {
     installPodspec('/work/app', RN_28);
-    expect(resolveLegacyPodsSource(undefined, '/work/app').url).toBe(DEFAULT_LEGACY_PODS_SOURCE);
+    expect(resolveLegacyPodsSource('/work/app').url).toBe(DEFAULT_LEGACY_PODS_SOURCE);
   });
 
   it('leaves it out when the installed SDK pins 5.6.0 or earlier', () => {
     installPodspec('/work/app', RN_27);
-    const decision = resolveLegacyPodsSource(undefined, '/work/app');
+    const decision = resolveLegacyPodsSource('/work/app');
     expect(decision.url).toBeUndefined();
     expect(decision.reason).toContain('5.6.0');
   });
 
   it('adds it when the SDK is missing or unreadable, so a needed source is never skipped', () => {
     existsSync.mockReturnValue(false);
-    expect(resolveLegacyPodsSource(undefined, '/work/app').url).toBe(DEFAULT_LEGACY_PODS_SOURCE);
-  });
-
-  it('never adds it when set to false, whatever the SDK pins', () => {
-    installPodspec('/work/app', RN_28);
-    expect(resolveLegacyPodsSource(false, '/work/app').url).toBeUndefined();
-  });
-
-  it('always adds it when set to true, even for an SDK that does not need it', () => {
-    installPodspec('/work/app', RN_27);
-    expect(resolveLegacyPodsSource(true, '/work/app').url).toBe(DEFAULT_LEGACY_PODS_SOURCE);
-  });
-
-  it('uses a custom URL in place of the default, without reading the SDK', () => {
-    existsSync.mockImplementation(() => {
-      throw new Error('should not look for the SDK');
-    });
-    expect(resolveLegacyPodsSource('https://mirror.example.com/klaviyo-swift-sdk.git', '/work/app').url).toBe(
-      'https://mirror.example.com/klaviyo-swift-sdk.git'
-    );
-  });
-});
-
-describe('isValidLegacyPodsSourceUrl', () => {
-  it.each([
-    'https://github.com/klaviyo/klaviyo-swift-sdk.git',
-    'http://mirror.local/specs.git',
-    'ssh://git@git.example.com/klaviyo/specs.git',
-    'git@github.com:klaviyo/klaviyo-swift-sdk.git',
-    'file:///tmp/specs.git'
-  ])('accepts %s', (url) => {
-    expect(isValidLegacyPodsSourceUrl(url)).toBe(true);
-  });
-
-  it.each([
-    '',
-    'mirror.example.com/specs.git',
-    "https://example.com/a'.git",
-    'https://example.com/a".git',
-    'https://example.com/a b.git',
-    'https://example.com/a\nsource "x"',
-    'https://example.com/a\\b.git'
-  ])('rejects %j, which could break the Podfile line', (url) => {
-    expect(isValidLegacyPodsSourceUrl(url)).toBe(false);
+    expect(resolveLegacyPodsSource('/work/app').url).toBe(DEFAULT_LEGACY_PODS_SOURCE);
   });
 });

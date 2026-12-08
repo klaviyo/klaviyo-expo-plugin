@@ -114,7 +114,7 @@ describe('withKlaviyoPodfileEnvVars - legacy CocoaPods block', () => {
     expect(count(podfile, BEGIN)).toBe(1);
   });
 
-  describe('ios.legacyPodsSource', () => {
+  describe('only when the installed klaviyo-react-native-sdk needs it', () => {
     const existsSync = fs.existsSync as unknown as jest.Mock;
     const readFileSync = fs.readFileSync as unknown as jest.Mock;
     const podspecPath = '/test/project/node_modules/klaviyo-react-native-sdk/klaviyo-react-native-sdk.podspec';
@@ -157,29 +157,6 @@ describe('withKlaviyoPodfileEnvVars - legacy CocoaPods block', () => {
       const writes = await runAndGetPodfileWrites(withBlock);
       const podfile = writes.find((w) => w.includes("ENV['KLAVIYO_INCLUDE_FORMS']")) as string;
       expect(podfile).not.toContain(BEGIN);
-      expect(podfile).not.toContain(KLAVIYO_SOURCE);
-    });
-
-    it('writes no source when set to false, even for an SDK that needs it', async () => {
-      installSdkPinning('5.7.0');
-      const writes = await runAndGetPodfileWrites(base, createMockIosProps({ legacyPodsSource: false }));
-      const podfile = writes.find((w) => w.includes("ENV['KLAVIYO_INCLUDE_FORMS']")) as string;
-      expect(podfile).not.toContain(BEGIN);
-      expect(podfile).not.toContain(KLAVIYO_SOURCE);
-    });
-
-    it('writes the block when set to true, even for an SDK that does not need it', async () => {
-      installSdkPinning('5.6.0');
-      const podfile = await runAndGetLegacyWrite(base, createMockIosProps({ legacyPodsSource: true }));
-      expect(podfile).toContain(KLAVIYO_SOURCE);
-    });
-
-    it('writes a custom source in place of the GitHub one, keeping the CDN line', async () => {
-      installSdkPinning('5.6.0');
-      const mirror = 'https://mirror.example.com/klaviyo-swift-sdk.git';
-      const podfile = await runAndGetLegacyWrite(base, createMockIosProps({ legacyPodsSource: mirror }));
-      const block = podfile.slice(podfile.indexOf(BEGIN), podfile.indexOf(END) + END.length);
-      expect(block.split('\n')).toEqual([BEGIN, `source '${mirror}'`, CDN_SOURCE, END]);
       expect(podfile).not.toContain(KLAVIYO_SOURCE);
     });
   });

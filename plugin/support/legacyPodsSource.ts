@@ -65,11 +65,6 @@ export function needsLegacyPodsSource(version: string | undefined): boolean {
   return false;
 }
 
-/** A source URL is written into the Podfile between single quotes, so it must not break out of them. */
-const SOURCE_URL_PATTERN = /^(?:https?|ssh|file):\/\/[^\s'"\\]+$|^git@[^\s'"\\]+$/;
-
-export const isValidLegacyPodsSourceUrl = (value: string): boolean => SOURCE_URL_PATTERN.test(value);
-
 export interface LegacyPodsSourceDecision {
   /** The Klaviyo source URL to write, or undefined to write no Klaviyo source. */
   url: string | undefined;
@@ -78,27 +73,10 @@ export interface LegacyPodsSourceDecision {
 }
 
 /**
- * Decides which Klaviyo CocoaPods source, if any, the Podfile gets.
- *
- *   ios.legacyPodsSource unset   automatic: add the default source when the installed
- *                                klaviyo-react-native-sdk pins a native version newer than 5.6.0
- *   false                        never add it
- *   true                         always add the default source
- *   "<url>"                      always add this source in place of the default (a mirror)
+ * Decides whether the Podfile gets the Klaviyo CocoaPods source: only when the installed
+ * klaviyo-react-native-sdk pins a native version newer than 5.6.0, or its version cannot be read.
  */
-export function resolveLegacyPodsSource(
-  setting: boolean | string | undefined,
-  projectRoot: string
-): LegacyPodsSourceDecision {
-  if (setting === false) {
-    return { url: undefined, reason: 'ios.legacyPodsSource is false' };
-  }
-  if (typeof setting === 'string') {
-    return { url: setting, reason: 'ios.legacyPodsSource is set to a custom URL' };
-  }
-  if (setting === true) {
-    return { url: DEFAULT_LEGACY_PODS_SOURCE, reason: 'ios.legacyPodsSource is true' };
-  }
+export function resolveLegacyPodsSource(projectRoot: string): LegacyPodsSourceDecision {
   const version = readNativeSdkVersion(projectRoot);
   if (needsLegacyPodsSource(version)) {
     return {
