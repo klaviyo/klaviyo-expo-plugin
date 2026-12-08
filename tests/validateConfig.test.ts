@@ -127,6 +127,22 @@ describe('validateConfig', () => {
   });
 
   describe('validateIosConfig', () => {
+    describe('legacyPodsSource', () => {
+      const ios = (legacyPodsSource: unknown) =>
+        ({ badgeAutoclearing: true, codeSigningStyle: 'Automatic', legacyPodsSource } as any);
+
+      it.each([true, false, undefined, 'https://mirror.example.com/specs.git', 'git@github.com:klaviyo/x.git'])(
+        'accepts %p',
+        (value) => {
+          expect(() => validateIosConfig(ios(value))).not.toThrow();
+        }
+      );
+
+      it.each([1, null, {}, '', 'not a url', "https://x.com/a'.git"])('rejects %p', (value) => {
+        expect(() => validateIosConfig(ios(value))).toThrow('iOS legacyPodsSource must be a boolean, or the URL');
+      });
+    });
+
     describe('geofencingEnabled', () => {
       it('accepts true', () => {
         expect(() => validateIosConfig({ badgeAutoclearing: true, codeSigningStyle: 'Automatic', projectVersion: '1', marketingVersion: '1.0', geofencingEnabled: true })).not.toThrow();

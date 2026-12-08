@@ -5,6 +5,7 @@ import * as fs from 'fs';
 import { FileManager } from './support/fileManager';
 import { KlaviyoLog } from './support/logger';
 import { getPluginRoot } from './support/pluginResolver';
+import { resolveLegacyPodsSource } from './support/legacyPodsSource';
 
 /**
  * Version helpers come straight from @expo/config-plugins rather than being reimplemented here.
@@ -276,14 +277,23 @@ const withKlaviyoPodfileEnvVars: ConfigPlugin<KlaviyoPluginIosProps> = (config, 
 
         // CocoaPods source for the native SDK (until the May 2027 release): releases after 5.6.0
         // are served from klaviyo-swift-sdk's Specs/ folder, not CocoaPods trunk. The block is
-        // delimited so a re-run of prebuild replaces it instead of adding a second copy.
+        // delimited so a re-run of prebuild replaces it (or removes it, when it is no longer
+        // needed) instead of adding a second copy. See ios.legacyPodsSource.
         podfileContent = podfileContent.replace(/# @klaviyo-legacy-pods begin[\s\S]*?# @klaviyo-legacy-pods end\n?/g, '');
-        const legacyPodsBlock = [
-          '# @klaviyo-legacy-pods begin',
-          "source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'",
-          "source 'https://cdn.cocoapods.org/'",
-          '# @klaviyo-legacy-pods end',
-        ].join('\n');
+        const legacyPods = resolveLegacyPodsSource(props.legacyPodsSource, config.modRequest.projectRoot);
+        const legacyPodsBlock = legacyPods.url
+          ? [
+              '# @klaviyo-legacy-pods begin',
+              `source '${legacyPods.url}'`,
+              "source 'https://cdn.cocoapods.org/'",
+              '# @klaviyo-legacy-pods end',
+            ].join('\n') + '\n'
+          : '';
+        KlaviyoLog.log(
+          legacyPods.url
+            ? `Added the Klaviyo CocoaPods source ${legacyPods.url} to the Podfile (${legacyPods.reason})`
+            : `Did not add the Klaviyo CocoaPods source to the Podfile (${legacyPods.reason})`
+        );
 
         const locationVal = (props.geofencingEnabled ?? false) ? 'true' : 'false';
         const formsVal = (props.formsEnabled ?? true) ? 'true' : 'false';
@@ -293,7 +303,7 @@ const withKlaviyoPodfileEnvVars: ConfigPlugin<KlaviyoPluginIosProps> = (config, 
           `ENV['KLAVIYO_INCLUDE_FORMS'] = '${formsVal}'`,
         ];
 
-        podfileContent = legacyPodsBlock + '\n' + envVars.join('\n') + '\n' + podfileContent;
+        podfileContent = legacyPodsBlock + envVars.join('\n') + '\n' + podfileContent;
         KlaviyoLog.log(`Set Podfile ENV vars: KLAVIYO_INCLUDE_LOCATION=${locationVal}, KLAVIYO_INCLUDE_FORMS=${formsVal}`);
 
         await FileManager.writeFile(podfilePath, podfileContent);

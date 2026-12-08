@@ -2,6 +2,7 @@ import { KlaviyoPluginProps } from '../types';
 import * as fs from 'fs';
 import * as path from 'path';
 import { KlaviyoLog } from './logger';
+import { isValidLegacyPodsSourceUrl } from './legacyPodsSource';
 
 export class KlaviyoConfigError extends Error {
   constructor(message: string) {
@@ -125,5 +126,17 @@ export const validateIosConfig = (config: KlaviyoPluginProps['ios']) => {
   // Validate includeNotificationServiceExtension
   if (config.includeNotificationServiceExtension !== undefined && typeof config.includeNotificationServiceExtension !== 'boolean') {
     throw new KlaviyoConfigError('iOS includeNotificationServiceExtension must be a boolean');
+  }
+
+  // Validate legacyPodsSource: boolean, or the URL of a CocoaPods source
+  if (config.legacyPodsSource !== undefined) {
+    const value: unknown = config.legacyPodsSource;
+    const isUrl = typeof value === 'string' && isValidLegacyPodsSourceUrl(value);
+    if (typeof value !== 'boolean' && !isUrl) {
+      throw new KlaviyoConfigError(
+        'iOS legacyPodsSource must be a boolean, or the URL of a CocoaPods source ' +
+          '(https://, http://, ssh://, file:// or git@, with no spaces or quotes)'
+      );
+    }
   }
 };

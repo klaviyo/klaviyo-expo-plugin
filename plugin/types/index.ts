@@ -16,6 +16,12 @@ export interface KlaviyoPluginIosBaseProps  {
   formsEnabled?: boolean;
   includeNotificationServiceExtension?: boolean;
   automaticPushTokenForwarding?: boolean;
+  /**
+   * The Klaviyo CocoaPods source for native iOS SDK releases after 5.6.0. Unset adds it only when the
+   * installed klaviyo-react-native-sdk needs it, `false` never adds it, `true` always adds it, and a URL
+   * adds that source (for a mirror) in place of klaviyo-swift-sdk on GitHub.
+   */
+  legacyPodsSource?: boolean | string;
 }
 
 export interface KlaviyoPluginProps {

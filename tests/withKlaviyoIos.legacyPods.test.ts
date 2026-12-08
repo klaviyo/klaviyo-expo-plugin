@@ -8,6 +8,7 @@
  * two pods linking the package duplicate its symbols.) These tests pin the shape of that block and, above
  * all, that re-running prebuild replaces it instead of stacking a second copy.
  */
+import * as fs from 'fs';
 import withKlaviyoIos from '../plugin/withKlaviyoIos';
 import { FileManager } from '../plugin/support/fileManager';
 import { createMockIosConfig, createMockIosProps } from './utils/testHelpers';
@@ -31,23 +32,28 @@ target 'TestApp' do
 end
 `;
 
-/** Runs the ios mod chain and returns the Podfile write that carries the legacy block. */
-async function runAndGetLegacyWrite(podfileContent: string): Promise<string> {
+/** Runs the ios mod chain and returns every Podfile write. */
+async function runAndGetPodfileWrites(podfileContent: string, props = createMockIosProps()): Promise<string[]> {
   fm.readFile.mockResolvedValue(podfileContent);
   fm.writeFile.mockResolvedValue(undefined);
   fm.dirExists.mockReturnValue(true);
   fm.copyFile.mockResolvedValue(undefined);
 
-  const result = withKlaviyoIos(createMockIosConfig(), createMockIosProps()) as unknown as {
+  const result = withKlaviyoIos(createMockIosConfig(), props) as unknown as {
     mods?: { ios?: (config: unknown) => Promise<unknown> };
   };
   if (result.mods && result.mods.ios) {
     await result.mods.ios(result);
   }
 
-  const writes: string[] = fm.writeFile.mock.calls
+  return fm.writeFile.mock.calls
     .filter((c: unknown[]) => typeof c[0] === 'string' && c[0].endsWith('/Podfile'))
     .map((c: unknown[]) => String(c[1]));
+}
+
+/** Runs the ios mod chain and returns the Podfile write that carries the legacy block. */
+async function runAndGetLegacyWrite(podfileContent: string, props = createMockIosProps()): Promise<string> {
+  const writes = await runAndGetPodfileWrites(podfileContent, props);
   const withBlock = writes.find((w) => w.includes(BEGIN));
   // Asserted unconditionally: a mod that threw before writing must fail the test, not skip it.
   expect(withBlock).toBeDefined();
@@ -106,5 +112,75 @@ describe('withKlaviyoPodfileEnvVars - legacy CocoaPods block', () => {
     const podfile = await runAndGetLegacyWrite(stale);
     expect(podfile).not.toContain('example.com/old.git');
     expect(count(podfile, BEGIN)).toBe(1);
+  });
+
+  describe('ios.legacyPodsSource', () => {
+    const existsSync = fs.existsSync as unknown as jest.Mock;
+    const readFileSync = fs.readFileSync as unknown as jest.Mock;
+    const podspecPath = '/test/project/node_modules/klaviyo-react-native-sdk/klaviyo-react-native-sdk.podspec';
+
+    /** The app has klaviyo-react-native-sdk installed, with a podspec that pins the given native version. */
+    function installSdkPinning(version: string) {
+      existsSync.mockImplementation((p: string) => p === podspecPath);
+      readFileSync.mockImplementation((p: string) => {
+        if (p === podspecPath) return `s.dependency "KlaviyoSwift", "${version}"\n`;
+        throw new Error(`unexpected read: ${p}`);
+      });
+    }
+
+    afterEach(() => {
+      existsSync.mockReset();
+      readFileSync.mockReset();
+    });
+
+    it('writes the block, by default, for an SDK that pins a native version trunk does not have', async () => {
+      installSdkPinning('5.7.0');
+      const podfile = await runAndGetLegacyWrite(base);
+      expect(podfile).toContain(KLAVIYO_SOURCE);
+    });
+
+    it('writes no Klaviyo source, by default, for an SDK that pins 5.6.0', async () => {
+      installSdkPinning('5.6.0');
+      const writes = await runAndGetPodfileWrites(base);
+      const podfile = writes.find((w) => w.includes("ENV['KLAVIYO_INCLUDE_FORMS']")) as string;
+      expect(podfile).toBeDefined();
+      expect(podfile).not.toContain(BEGIN);
+      expect(podfile).not.toContain('klaviyo-swift-sdk.git');
+      // Nothing else about the Podfile changes: the flags are still written, the rest is intact.
+      expect(podfile).toContain("ENV['KLAVIYO_INCLUDE_LOCATION']");
+      expect(podfile).toContain("target 'TestApp' do");
+    });
+
+    it('removes a block an earlier run wrote once the SDK no longer needs it', async () => {
+      installSdkPinning('5.6.0');
+      const withBlock = `${BEGIN}\n${KLAVIYO_SOURCE}\n${CDN_SOURCE}\n${END}\n${base}`;
+      const writes = await runAndGetPodfileWrites(withBlock);
+      const podfile = writes.find((w) => w.includes("ENV['KLAVIYO_INCLUDE_FORMS']")) as string;
+      expect(podfile).not.toContain(BEGIN);
+      expect(podfile).not.toContain(KLAVIYO_SOURCE);
+    });
+
+    it('writes no source when set to false, even for an SDK that needs it', async () => {
+      installSdkPinning('5.7.0');
+      const writes = await runAndGetPodfileWrites(base, createMockIosProps({ legacyPodsSource: false }));
+      const podfile = writes.find((w) => w.includes("ENV['KLAVIYO_INCLUDE_FORMS']")) as string;
+      expect(podfile).not.toContain(BEGIN);
+      expect(podfile).not.toContain(KLAVIYO_SOURCE);
+    });
+
+    it('writes the block when set to true, even for an SDK that does not need it', async () => {
+      installSdkPinning('5.6.0');
+      const podfile = await runAndGetLegacyWrite(base, createMockIosProps({ legacyPodsSource: true }));
+      expect(podfile).toContain(KLAVIYO_SOURCE);
+    });
+
+    it('writes a custom source in place of the GitHub one, keeping the CDN line', async () => {
+      installSdkPinning('5.6.0');
+      const mirror = 'https://mirror.example.com/klaviyo-swift-sdk.git';
+      const podfile = await runAndGetLegacyWrite(base, createMockIosProps({ legacyPodsSource: mirror }));
+      const block = podfile.slice(podfile.indexOf(BEGIN), podfile.indexOf(END) + END.length);
+      expect(block.split('\n')).toEqual([BEGIN, `source '${mirror}'`, CDN_SOURCE, END]);
+      expect(podfile).not.toContain(KLAVIYO_SOURCE);
+    });
   });
 });
