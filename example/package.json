@@ -45,7 +45,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
-    "@react-native/metro-config": "^0.86.3",
+    "@react-native/metro-config": "^0.88.1",
     "@types/react": "~19.3.0",
     "typescript": "~5.9.2"
   },
