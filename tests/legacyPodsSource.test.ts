@@ -8,8 +8,10 @@ import * as fs from 'fs';
 import {
   DEFAULT_LEGACY_PODS_SOURCE,
   needsLegacyPodsSource,
+  parseNativeSdkRequirement,
   parseNativeSdkVersion,
   readNativeSdkVersion,
+  resolveExtensionPodPin,
   resolveLegacyPodsSource
 } from '../plugin/support/legacyPodsSource';
 
@@ -121,5 +123,56 @@ describe('resolveLegacyPodsSource', () => {
   it('adds it when the SDK is missing or unreadable, so a needed source is never skipped', () => {
     existsSync.mockReturnValue(false);
     expect(resolveLegacyPodsSource('/work/app').url).toBe(DEFAULT_LEGACY_PODS_SOURCE);
+  });
+});
+
+describe('parseNativeSdkRequirement', () => {
+  it('returns the string exactly as the podspec writes it', () => {
+    expect(parseNativeSdkRequirement(RN_28)).toBe('5.7.0');
+    expect(parseNativeSdkRequirement(RN_27)).toBe('5.6.0');
+    expect(parseNativeSdkRequirement('klaviyo_swift_version = "rel/5.7.0"')).toBe('rel/5.7.0');
+    expect(parseNativeSdkRequirement('s.dependency "KlaviyoSwift", "~> 5.2.1"')).toBe('~> 5.2.1');
+  });
+
+  it('returns undefined when there is no pin to read', () => {
+    expect(parseNativeSdkRequirement('s.dependency "KlaviyoSwift" ##, "5.6.0"')).toBeUndefined();
+  });
+});
+
+describe('resolveExtensionPodPin', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it.each([
+    ['2.8.0 shape', RN_28, '5.7.0'],
+    ['earlier shape', RN_27, '5.6.0'],
+    ['a prerelease', 'klaviyo_swift_version = "5.8.0-beta.1"', '5.8.0-beta.1']
+  ])('pins to an exact release (%s)', (_name, podspec, expected) => {
+    installPodspec('/work/app', podspec);
+    expect(resolveExtensionPodPin('/work/app')).toBe(expected);
+  });
+
+  it.each([
+    ['a branch', 'klaviyo_swift_version = "rel/5.7.0"'],
+    ['a range', 's.dependency "KlaviyoSwift", "~> 5.2.1"'],
+    ['a commit', 'klaviyo_swift_version = "3e975519"'],
+    ['an unpinned dependency', 's.dependency "KlaviyoSwift" ##, "5.6.0"']
+  ])('does not pin to %s', (_name, podspec) => {
+    installPodspec('/work/app', podspec);
+    expect(resolveExtensionPodPin('/work/app')).toBeUndefined();
+  });
+
+  it('finds a hoisted install in a parent directory (monorepo)', () => {
+    installPodspec('/work', RN_28);
+    expect(resolveExtensionPodPin('/work/apps/mobile')).toBe('5.7.0');
+  });
+
+  it('does not pin when the SDK is not installed or cannot be read', () => {
+    existsSync.mockReturnValue(false);
+    expect(resolveExtensionPodPin('/work/app')).toBeUndefined();
+    existsSync.mockReturnValue(true);
+    readFileSync.mockImplementation(() => {
+      throw new Error('EACCES');
+    });
+    expect(resolveExtensionPodPin('/work/app')).toBeUndefined();
   });
 });

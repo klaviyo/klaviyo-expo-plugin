@@ -5,7 +5,8 @@ import * as fs from 'fs';
 import { FileManager } from './support/fileManager';
 import { KlaviyoLog } from './support/logger';
 import { getPluginRoot } from './support/pluginResolver';
-import { resolveLegacyPodsSource } from './support/legacyPodsSource';
+import { resolveLegacyPodsSource, resolveExtensionPodPin } from './support/legacyPodsSource';
+import { extensionPodDeclaration, updateExtensionPod } from './support/extensionPod';
 
 /**
  * Version helpers come straight from @expo/config-plugins rather than being reimplemented here.
@@ -339,10 +340,13 @@ const withKlaviyoPodfile: ConfigPlugin<KlaviyoPluginIosProps> = (config) => {
           }
         }
         
+        // Pin the extension pod to the exact native version klaviyo-react-native-sdk pins for the app, so the
+        // two never differ. Unversioned when that version can't be read or isn't an exact release.
+        const extensionPin = resolveExtensionPodPin(config.modRequest.projectRoot);
         const podInsertion = `
   target 'KlaviyoNotificationServiceExtension' do
     ${usesFrameworks ? `use_frameworks!${linkageType ? ` :linkage => ${linkageType}` : ''}` : ''}
-    ${NSE_POD_DECLARATION}
+    ${extensionPodDeclaration(extensionPin)}
   end
   `;
         // Ruby accepts either quote style, and both patterns anchor to their keyword at a
@@ -362,8 +366,20 @@ const withKlaviyoPodfile: ConfigPlugin<KlaviyoPluginIosProps> = (config) => {
               `KlaviyoSwiftExtension pod. Add ${NSE_POD_DECLARATION} to it, or remove the ` +
               'target and re-run prebuild, so rich push notifications work.'
           );
+        } else {
+          // Declared already. Only a line the plugin wrote is updated (the bare unversioned one earlier
+          // versions wrote, or one carrying the plugin's marker). A version the consumer chose is left as written.
+          const update = updateExtensionPod(nseBlock[0], extensionPin);
+          if (update.warning) KlaviyoLog.warn(update.warning);
+          if (update.block !== nseBlock[0]) {
+            const start = nseBlock.index ?? 0;
+            await FileManager.writeFile(
+              `${iosRoot}/Podfile`,
+              podfile.slice(0, start) + update.block + podfile.slice(start + nseBlock[0].length)
+            );
+            if (update.note) KlaviyoLog.log(update.note);
+          }
         }
-        // Declared already: left as written, including any version the consumer pinned.
       } catch (err) {
         KlaviyoLog.log('Could not write Klaviyo changes to Podfile: ' + err);
       }

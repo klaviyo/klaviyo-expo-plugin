@@ -22,25 +22,34 @@ const LAST_TRUNK_VERSION: readonly [number, number, number] = [5, 6, 0];
  * contains. Returns undefined when there is no version number to read.
  */
 export function parseNativeSdkVersion(podspec: string): string | undefined {
-  const fromVariable = podspec.match(/^[ \t]*klaviyo_swift_version[ \t]*=[ \t]*["']([^"']+)["']/m);
-  const fromDependency = podspec.match(/^[ \t]*s\.dependency[ \t]+["']KlaviyoSwift["'][ \t]*,[ \t]*["']([^"']+)["']/m);
-  const raw = fromVariable?.[1] ?? fromDependency?.[1];
+  const raw = parseNativeSdkRequirement(podspec);
   const version = raw?.match(/(\d+)\.(\d+)\.(\d+)/);
   return version ? `${version[1]}.${version[2]}.${version[3]}` : undefined;
 }
 
 /**
- * Finds the installed klaviyo-react-native-sdk the way Node resolves a package (this directory's
- * node_modules, then each parent's, so a hoisted monorepo install is found) and reads its pinned
- * native iOS SDK version. Returns undefined when the package or a version cannot be found.
+ * The string a klaviyo-react-native-sdk podspec gives for the native iOS SDK, exactly as written:
+ * "5.7.0", "~> 5.2.1" or a branch such as "rel/5.7.0". Handles the same two shapes as
+ * parseNativeSdkVersion. Returns undefined when neither is present.
  */
-export function readNativeSdkVersion(projectRoot: string): string | undefined {
+export function parseNativeSdkRequirement(podspec: string): string | undefined {
+  const fromVariable = podspec.match(/^[ \t]*klaviyo_swift_version[ \t]*=[ \t]*["']([^"']+)["']/m);
+  const fromDependency = podspec.match(/^[ \t]*s\.dependency[ \t]+["']KlaviyoSwift["'][ \t]*,[ \t]*["']([^"']+)["']/m);
+  return fromVariable?.[1] ?? fromDependency?.[1];
+}
+
+/**
+ * Finds the installed klaviyo-react-native-sdk the way Node resolves a package (this directory's
+ * node_modules, then each parent's, so a hoisted monorepo install is found) and returns its
+ * podspec text. Returns undefined when the package cannot be found or read.
+ */
+function readNativeSdkPodspec(projectRoot: string): string | undefined {
   let dir = projectRoot;
   for (;;) {
     const podspec = path.join(dir, 'node_modules', 'klaviyo-react-native-sdk', 'klaviyo-react-native-sdk.podspec');
     try {
       if (fs.existsSync(podspec)) {
-        return parseNativeSdkVersion(fs.readFileSync(podspec, 'utf8'));
+        return fs.readFileSync(podspec, 'utf8');
       }
     } catch {
       return undefined;
@@ -49,6 +58,30 @@ export function readNativeSdkVersion(projectRoot: string): string | undefined {
     if (parent === dir) return undefined;
     dir = parent;
   }
+}
+
+/**
+ * Reads the native iOS SDK version the installed klaviyo-react-native-sdk pins. Returns undefined
+ * when the package or a version cannot be found.
+ */
+export function readNativeSdkVersion(projectRoot: string): string | undefined {
+  const podspec = readNativeSdkPodspec(projectRoot);
+  return podspec === undefined ? undefined : parseNativeSdkVersion(podspec);
+}
+
+/** A released version, with an optional prerelease suffix: "5.7.0" or "5.8.0-beta.1". */
+const EXACT_VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/;
+
+/**
+ * The exact native iOS SDK version to pin the notification service extension pod to, so it matches
+ * the app. This is the version klaviyo-react-native-sdk pins, only when that is an exact release.
+ * A branch ("rel/5.7.0"), a range ("~> 5.2.1") or an unreadable podspec gives undefined, and the
+ * extension pod then stays unversioned.
+ */
+export function resolveExtensionPodPin(projectRoot: string): string | undefined {
+  const podspec = readNativeSdkPodspec(projectRoot);
+  const raw = podspec === undefined ? undefined : parseNativeSdkRequirement(podspec);
+  return raw !== undefined && EXACT_VERSION.test(raw) ? raw : undefined;
 }
 
 /**
