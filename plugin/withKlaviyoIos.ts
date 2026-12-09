@@ -342,7 +342,7 @@ const withKlaviyoPodfile: ConfigPlugin<KlaviyoPluginIosProps> = (config) => {
         
         // Pin the extension pod to the exact native version klaviyo-react-native-sdk pins for the app, so the
         // two never differ. Unversioned when that version can't be read or isn't an exact release.
-        const extensionPin = resolveExtensionPodPin(config.modRequest.projectRoot);
+        const { pin: extensionPin, readable: extensionPinReadable } = resolveExtensionPodPin(config.modRequest.projectRoot);
         const podInsertion = `
   target 'KlaviyoNotificationServiceExtension' do
     ${usesFrameworks ? `use_frameworks!${linkageType ? ` :linkage => ${linkageType}` : ''}` : ''}
@@ -369,7 +369,7 @@ const withKlaviyoPodfile: ConfigPlugin<KlaviyoPluginIosProps> = (config) => {
         } else {
           // Declared already. Only a line the plugin wrote is updated (the bare unversioned one earlier
           // versions wrote, or one carrying the plugin's marker). A version the consumer chose is left as written.
-          const update = updateExtensionPod(nseBlock[0], extensionPin);
+          const update = updateExtensionPod(nseBlock[0], extensionPin, extensionPinReadable);
           if (update.warning) KlaviyoLog.warn(update.warning);
           if (update.block !== nseBlock[0]) {
             const start = nseBlock.index ?? 0;

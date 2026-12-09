@@ -148,31 +148,32 @@ describe('resolveExtensionPodPin', () => {
     ['a prerelease', 'klaviyo_swift_version = "5.8.0-beta.1"', '5.8.0-beta.1']
   ])('pins to an exact release (%s)', (_name, podspec, expected) => {
     installPodspec('/work/app', podspec);
-    expect(resolveExtensionPodPin('/work/app')).toBe(expected);
+    expect(resolveExtensionPodPin('/work/app')).toEqual({ pin: expected, readable: true });
   });
 
   it.each([
-    ['a branch', 'klaviyo_swift_version = "rel/5.7.0"'],
-    ['a range', 's.dependency "KlaviyoSwift", "~> 5.2.1"'],
-    ['a commit', 'klaviyo_swift_version = "3e975519"'],
-    ['an unpinned dependency', 's.dependency "KlaviyoSwift" ##, "5.6.0"']
-  ])('does not pin to %s', (_name, podspec) => {
+    // A branch, range or commit is readable but has nothing exact to follow. An unpinned dependency gives nothing to read.
+    ['a branch', 'klaviyo_swift_version = "rel/5.7.0"', true],
+    ['a range', 's.dependency "KlaviyoSwift", "~> 5.2.1"', true],
+    ['a commit', 'klaviyo_swift_version = "3e975519"', true],
+    ['an unpinned dependency', 's.dependency "KlaviyoSwift" ##, "5.6.0"', false]
+  ])('does not pin to %s', (_name, podspec, readable) => {
     installPodspec('/work/app', podspec);
-    expect(resolveExtensionPodPin('/work/app')).toBeUndefined();
+    expect(resolveExtensionPodPin('/work/app')).toEqual({ pin: undefined, readable });
   });
 
   it('finds a hoisted install in a parent directory (monorepo)', () => {
     installPodspec('/work', RN_28);
-    expect(resolveExtensionPodPin('/work/apps/mobile')).toBe('5.7.0');
+    expect(resolveExtensionPodPin('/work/apps/mobile').pin).toBe('5.7.0');
   });
 
   it('does not pin when the SDK is not installed or cannot be read', () => {
     existsSync.mockReturnValue(false);
-    expect(resolveExtensionPodPin('/work/app')).toBeUndefined();
+    expect(resolveExtensionPodPin('/work/app')).toEqual({ pin: undefined, readable: false });
     existsSync.mockReturnValue(true);
     readFileSync.mockImplementation(() => {
       throw new Error('EACCES');
     });
-    expect(resolveExtensionPodPin('/work/app')).toBeUndefined();
+    expect(resolveExtensionPodPin('/work/app')).toEqual({ pin: undefined, readable: false });
   });
 });

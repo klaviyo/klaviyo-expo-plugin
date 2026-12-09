@@ -124,6 +124,19 @@ describe('withKlaviyoPodfile - extension pod pin', () => {
       expect(updated).toBe(withTarget(`pod 'KlaviyoSwiftExtension', '5.8.0' ${MARKER}`));
     });
 
+    it.each([
+      ['a branch', 'klaviyo_swift_version = "rel/5.8.0"'],
+      ['a range', 's.dependency "KlaviyoSwift", "~> 5.7.0"']
+    ])('drops the plugin\'s pin when the RN SDK now pins %s', async (_name, podspecLine) => {
+      installSdk(podspecLine);
+      const input = withTarget(`pod 'KlaviyoSwiftExtension', '5.7.0' ${MARKER}`);
+      const writes = await runAndGetWrites(input);
+      const updated = writes.find((w) => w !== input && !w.includes("ENV['KLAVIYO_INCLUDE_LOCATION']")) as string;
+      expect(updated).toBe(withTarget("pod 'KlaviyoSwiftExtension'"));
+      // no warning: the podspec was readable, there is just nothing exact to follow
+      expect(warn.mock.calls.map((c: unknown[]) => String(c[0])).some((w) => w.includes('Could not read'))).toBe(false);
+    });
+
     it('does not write when the pin is already current', async () => {
       installSdk('klaviyo_swift_version = "5.7.0"');
       const writes = await runAndGetWrites(withTarget(`pod 'KlaviyoSwiftExtension', '5.7.0' ${MARKER}`));

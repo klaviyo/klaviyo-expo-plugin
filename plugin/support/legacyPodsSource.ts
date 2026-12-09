@@ -73,15 +73,25 @@ export function readNativeSdkVersion(projectRoot: string): string | undefined {
 const EXACT_VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/;
 
 /**
- * The exact native iOS SDK version to pin the notification service extension pod to, so it matches
- * the app. This is the version klaviyo-react-native-sdk pins, only when that is an exact release.
- * A branch ("rel/5.7.0"), a range ("~> 5.2.1") or an unreadable podspec gives undefined, and the
- * extension pod then stays unversioned.
+ * What to pin the notification service extension pod to, so it matches the app.
+ *
+ * `pin` is the version klaviyo-react-native-sdk pins, only when that is an exact release. A branch
+ * ("rel/5.7.0") or a range ("~> 5.2.1") gives no pin, and the extension pod then stays unversioned.
+ * `readable` says whether the podspec gave a native requirement at all, which separates "pins a
+ * range or branch" (readable, no pin) from "could not be read" (not readable).
  */
-export function resolveExtensionPodPin(projectRoot: string): string | undefined {
+export interface ExtensionPodPin {
+  pin: string | undefined;
+  readable: boolean;
+}
+
+export function resolveExtensionPodPin(projectRoot: string): ExtensionPodPin {
   const podspec = readNativeSdkPodspec(projectRoot);
   const raw = podspec === undefined ? undefined : parseNativeSdkRequirement(podspec);
-  return raw !== undefined && EXACT_VERSION.test(raw) ? raw : undefined;
+  return {
+    pin: raw !== undefined && EXACT_VERSION.test(raw) ? raw : undefined,
+    readable: raw !== undefined
+  };
 }
 
 /**

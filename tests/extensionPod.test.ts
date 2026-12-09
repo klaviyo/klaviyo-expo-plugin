@@ -33,6 +33,18 @@ describe('updateExtensionPod', () => {
     expect(result.note).toBeUndefined();
   });
 
+  it('removes the plugin\'s version when the RN SDK now pins a range or branch, as for a fresh target', () => {
+    const result = updateExtensionPod(block(PINNED('5.7.0')), undefined, true);
+    expect(result.block).toBe(block("pod 'KlaviyoSwiftExtension'"));
+    expect(result.note).toContain('no longer pins an exact');
+    expect(result.warning).toBeUndefined();
+  });
+
+  it('keeps that removal stable: the bare line it leaves is not pinned or changed again without an exact version', () => {
+    const bare = block("pod 'KlaviyoSwiftExtension'");
+    expect(updateExtensionPod(bare, undefined, true).block).toBe(bare);
+  });
+
   it('leaves a pinned line alone, and warns, when the current version is unknown', () => {
     const input = block(PINNED('5.7.0'));
     const result = updateExtensionPod(input);
