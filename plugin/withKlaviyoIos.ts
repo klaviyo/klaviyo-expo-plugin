@@ -274,6 +274,8 @@ const withKlaviyoPodfileEnvVars: ConfigPlugin<KlaviyoPluginIosProps> = (config, 
         // Remove any existing Klaviyo env vars (idempotent)
         podfileContent = podfileContent.replace(/ENV\['KLAVIYO_INCLUDE_(?:LOCATION|FORMS)'\]\s*=\s*'[^']*'\n?/g, '');
 
+        // Legacy CocoaPods path, removed at the May 2027 sunset (MAGE-1879); SPM for Expo is MAGE-1420. Grep MAGE-1879
+        // for every piece: this block, the extension pod pin (support/extensionPod.ts) and the README section.
         // CocoaPods source for the native SDK (until the May 2027 release): releases after 5.6.0
         // are served from klaviyo-swift-sdk's Specs/ folder, not CocoaPods trunk. The block is
         // delimited so a re-run of prebuild replaces it (or removes it, when it is no longer

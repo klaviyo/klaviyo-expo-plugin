@@ -232,6 +232,8 @@ to the `extra.eas.build.experimental.ios` body of your app config where `{YOUR_B
 
 ## Native iOS SDK source
 
+<!-- Legacy CocoaPods path, removed at the May 2027 sunset (MAGE-1879). Grep MAGE-1879 for the other pieces. -->
+
 CocoaPods trunk is read-only, so native iOS SDK releases after 5.6.0 are served from the `Specs/` folder of the [klaviyo-swift-sdk](https://github.com/klaviyo/klaviyo-swift-sdk) repository, as a CocoaPods source, until the May 2027 release.
 
 You usually don't need to do anything. When you run `npx expo prebuild` and your installed `klaviyo-react-native-sdk` pins a native iOS SDK newer than 5.6.0, the plugin writes this block at the top of `ios/Podfile`:
@@ -585,7 +587,7 @@ Common issues and solutions:
    - Check native dependencies
   
 4. **iOS pod install errors about KlaviyoSwift**
-   - `None of your spec sources contain a spec satisfying the dependency: KlaviyoSwift`: the Klaviyo source lines are missing from `ios/Podfile`, or your local copy of the source is out of date. See [Native iOS SDK source](#native-ios-sdk-source).
+   - `None of your spec sources contain a spec satisfying the dependency: KlaviyoSwift`: the Klaviyo source lines are missing from `ios/Podfile`, or your local copy of the source is out of date. See [Native iOS SDK source](#native-ios-sdk-source). If you upgraded `klaviyo-react-native-sdk` without upgrading this plugin, see [Migrating to v1.2.0](./MIGRATION_GUIDE.md#migrating-to-v120).
    - `Redefinition of module 'KlaviyoSwift'`, or duplicate symbol errors: the RN SDK linked the native SDK through Swift Package Manager (`KLAVIYO_NATIVE_VIA_SPM`) next to the plugin's CocoaPods copy. Remove that setting. See [Native iOS SDK source](#native-ios-sdk-source).
 
 5. **EAS Errors**

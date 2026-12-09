@@ -6,6 +6,8 @@ import * as path from 'path';
  *
  * CocoaPods trunk is read-only and stopped at 5.6.0, so later releases are served from the `Specs/`
  * folder of klaviyo-swift-sdk, until the May 2027 release.
+ *
+ * Part of the legacy CocoaPods path, removed at the May 2027 sunset (MAGE-1879). Grep MAGE-1879 for the other pieces.
  */
 export const DEFAULT_LEGACY_PODS_SOURCE = 'https://github.com/klaviyo/klaviyo-swift-sdk.git';
 

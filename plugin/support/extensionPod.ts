@@ -6,6 +6,8 @@
  * Klaviyo source instead, so it drifts ahead as releases are published. When the plugin can read the
  * RN SDK's exact version it pins the extension pod to it, and marks the line so a later prebuild
  * knows the line is the plugin's to update.
+ *
+ * Part of the legacy CocoaPods path, removed at the May 2027 sunset (MAGE-1879). Grep MAGE-1879 for the other pieces.
  */
 
 /** Trailing comment on a line the plugin wrote and owns. */
