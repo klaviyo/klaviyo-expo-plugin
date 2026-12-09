@@ -232,9 +232,9 @@ to the `extra.eas.build.experimental.ios` body of your app config where `{YOUR_B
 
 ## Native iOS SDK source
 
-CocoaPods trunk is read-only, so native iOS SDK releases after 5.6.0 are served from the `Specs/` folder of the [klaviyo-swift-sdk](https://github.com/klaviyo/klaviyo-swift-sdk) repository, as a CocoaPods source. This is a legacy install path that runs until the May 2027 release.
+CocoaPods trunk is read-only, so native iOS SDK releases after 5.6.0 are served from the `Specs/` folder of the [klaviyo-swift-sdk](https://github.com/klaviyo/klaviyo-swift-sdk) repository, as a CocoaPods source, until the May 2027 release.
 
-You usually don't need to do anything. When you run `npx expo prebuild`, the plugin reads the native iOS SDK version that your installed `klaviyo-react-native-sdk` pins. If it is newer than 5.6.0, the plugin writes this block at the top of `ios/Podfile`:
+You usually don't need to do anything. When you run `npx expo prebuild` and your installed `klaviyo-react-native-sdk` pins a native iOS SDK newer than 5.6.0, the plugin writes this block at the top of `ios/Podfile`:
 
 ```ruby
 # @klaviyo-legacy-pods begin
@@ -243,23 +243,11 @@ source 'https://cdn.cocoapods.org/'
 # @klaviyo-legacy-pods end
 ```
 
-- The two `source` lines let CocoaPods find the native SDK. The second line is still needed because `AnyCodable-FlightSchool` lives on trunk.
-- `klaviyo-react-native-sdk` installs the native SDK as CocoaPods by default, and this plugin's own module shares that copy.
-- Running `prebuild` again replaces the block, so edit your Podfile outside the markers.
-- Each fresh `pod install` with the source clones the repository (about 48 MB). If your builds can't reach github.com, point git at a mirror with its `url.<mirror>.insteadOf` setting. The plugin has no option for this.
-- Older versions of `klaviyo-react-native-sdk` pin native SDK 5.6.0 or earlier, which CocoaPods trunk serves, so for them the plugin writes no block and removes one from an earlier prebuild. If the plugin can't read the version, for example because the package isn't installed yet, it writes the block.
+- Keep both lines. The second keeps CocoaPods trunk for your other pods.
+- Running `prebuild` again replaces the block, so edit your Podfile outside the markers. If you manage `ios/Podfile` yourself and don't run prebuild, add the same lines to the top of your Podfile.
+- The plugin pins `pod 'KlaviyoSwiftExtension'` to the exact native version your `klaviyo-react-native-sdk` pins, so the extension and the app run the same version. Run prebuild again after you upgrade the RN SDK. A `pod 'KlaviyoSwiftExtension'` line you set yourself is left as it is.
+- If `pod install` can't find a version that was published recently, your local copy of the source is out of date. Run `pod install --repo-update`.
 - Do not set `KLAVIYO_NATIVE_VIA_SPM` in an Expo app. The RN SDK's Swift Package Manager opt-in can't be shared with this plugin's module yet.
-
-If you manage `ios/Podfile` yourself and don't run the plugin's prebuild step, add the same lines to the top of your Podfile.
-
-### Which native version you get
-
-CocoaPods merges the versions from all the sources in the Podfile and picks the newest one that satisfies each dependency. Trunk's newest Klaviyo release is 5.6.0, so a version from `Specs/` always wins over trunk.
-
-- **The RN SDK's pods are pinned exactly.** `klaviyo-react-native-sdk` depends on one exact native version, so the app gets that version.
-- **The extension pod is pinned to the RN SDK's version.** When the installed `klaviyo-react-native-sdk` pins an exact native version, the plugin pins `KlaviyoSwiftExtension` to it, so the extension and the app run the same version even after a newer one is published to `Specs/`. Otherwise the pod has no version. Run prebuild again after you upgrade the RN SDK. A `pod 'KlaviyoSwiftExtension'` line you set yourself in `ios/Podfile` is left as it is.
-- **A machine with an older copy of the source won't see a newly published version.** CocoaPods keeps a local copy of the `Specs/` source and does not refresh it on a plain `pod install`. Run `pod install --repo-update` to pick up a version published since. A clean build, such as an EAS build or a fresh CI runner, fetches the source from scratch and gets the newest version.
-- **An existing `Podfile.lock` keeps its versions.** To move to a newer version, run `pod update KlaviyoSwiftExtension` (and the RN SDK's Klaviyo pods if the RN SDK was upgraded). `prebuild --clean` removes the old lockfile along with `ios/`.
 
 ## Universal Links
 
