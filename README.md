@@ -11,6 +11,7 @@
   - [Configuration](#configuration)
     - [Plugin props](#plugin-props)
     - [Required config values](#required-config-values)
+  - [Native iOS SDK source](#native-ios-sdk-source)
   - [Universal Links](#universal-links)
     - [iOS Setup](#ios-setup)
     - [Android Setup](#android-setup)
@@ -81,6 +82,7 @@ stated here so a working project on `35` is not told it is unsupported.
 
 - Minimum Deployment Target `15.1+` (the floor declared by the plugin's pod). Expo SDK 56 and later require an app deployment target of `16.4`
 - Apple Push Notification Service (APNs) set up
+- CocoaPods. The plugin adds the Klaviyo `Specs/` source to your Podfile for you (see [Native iOS SDK source](#native-ios-sdk-source)).
 
 > **⚠️ Important Note for Federated Apple Developer Accounts:** If you're using a federated Apple Developer account, you'll need to provide an ASC API token with Admin access. While Expo supports federated accounts through ASC API tokens, the EAS CLI cannot directly log into federated accounts for credential management. See [Expo's documentation on federated accounts](https://docs.expo.dev/app-signing/apple-developer-program-roles-and-permissions/#federated-apple-developer-accounts) for more details.
 
@@ -228,6 +230,27 @@ In addition, this plugin adds a `KlaviyoNotificationServiceExtension` target to 
 ]
 ```
 to the `extra.eas.build.experimental.ios` body of your app config where `{YOUR_BUNDLE_ID}` is your own app's bundle id. (See [our example](https://github.com/klaviyo/klaviyo-expo-plugin/blob/d00e12aca1b4c077a9803f4d0c62d2b2e174ce79/example/app.json#L62-L82) app config.)
+
+## Native iOS SDK source
+
+<!-- Legacy CocoaPods path, removed at the May 2027 sunset (MAGE-1879). Grep MAGE-1879 for the other pieces. -->
+
+CocoaPods trunk is read-only, so native iOS SDK releases after 5.6.0 are served from the `Specs/` folder of the [klaviyo-swift-sdk](https://github.com/klaviyo/klaviyo-swift-sdk) repository, as a CocoaPods source, until the May 2027 release.
+
+You usually don't need to do anything. When you run `npx expo prebuild` and your installed `klaviyo-react-native-sdk` pins a native iOS SDK newer than 5.6.0, the plugin writes this block at the top of `ios/Podfile`:
+
+```ruby
+# @klaviyo-legacy-pods begin
+source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
+source 'https://cdn.cocoapods.org/'
+# @klaviyo-legacy-pods end
+```
+
+- Keep both lines. The second keeps CocoaPods trunk for your other pods. If your Podfile already declares `source` lines, the plugin adds only the Klaviyo line, above yours, and leaves yours as they are.
+- Running `prebuild` again replaces the block, so edit your Podfile outside the markers. If you manage `ios/Podfile` yourself and don't run prebuild, add the same lines to the top of your Podfile.
+- The plugin pins `pod 'KlaviyoSwiftExtension'` to the exact native version your `klaviyo-react-native-sdk` pins, so the extension and the app run the same version. Run prebuild again after you upgrade the RN SDK. A `pod 'KlaviyoSwiftExtension'` line you set yourself is left as it is.
+- If `pod install` can't find a version that was published recently, your local copy of the source is out of date. Run `pod install --repo-update`.
+- Do not set `KLAVIYO_NATIVE_VIA_SPM` in an Expo app. The RN SDK's Swift Package Manager opt-in can't be shared with this plugin's module yet.
 
 ## Universal Links
 
@@ -564,7 +587,11 @@ Common issues and solutions:
    - Verify Expo SDK version compatibility
    - Check native dependencies
   
-4. **EAS Errors**
+4. **iOS pod install errors about KlaviyoSwift**
+   - `None of your spec sources contain a spec satisfying the dependency: KlaviyoSwift`: the Klaviyo source lines are missing from `ios/Podfile`, or your local copy of the source is out of date. See [Native iOS SDK source](#native-ios-sdk-source). If you upgraded `klaviyo-react-native-sdk` without upgrading this plugin, see [Migrating to v1.2.0](./MIGRATION_GUIDE.md#migrating-to-v120).
+   - `Redefinition of module 'KlaviyoSwift'`, or duplicate symbol errors: the RN SDK linked the native SDK through Swift Package Manager (`KLAVIYO_NATIVE_VIA_SPM`) next to the plugin's CocoaPods copy. Remove that setting. See [Native iOS SDK source](#native-ios-sdk-source).
+
+5. **EAS Errors**
    - (iOS) Check your Identifiers in the Apple Developer Console and ensure the main app target has Push Notifications and App Group capabilities checked, and your Notification Service Extension target has App Groups capability checked. Check that both App Group capabilities have the app group name with the appended `.KlaviyoNotificationServiceExtension.shared` suffix
    - (iOS) You should have two different provisioning profiles generated for this project. One for the main target, one for the Notification Service Extension.
    - (iOS) Ensure the correct provisioning profiles are being recognized by EAS, and declare the Notification Service Extension in the `extra.eas.build.experimental.ios.appExtensions` of your app config as mentioned [here](https://docs.expo.dev/build-reference/app-extensions/#managed-projects-experimental-support)

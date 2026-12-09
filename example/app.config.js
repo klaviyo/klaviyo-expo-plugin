@@ -146,7 +146,12 @@ module.exports = () => {
           { key: 'rn', version: readInstalledVersion('klaviyo-react-native-sdk') },
           {
             key: 'ios',
-            version: readNativeSdkVersion('klaviyo-react-native-sdk.podspec', /s\.dependency\s+"KlaviyoSwift",\s*"([^"]+)"/),
+            // klaviyo-react-native-sdk 2.8.0 and later declare `klaviyo_swift_version = "x.y.z"`; earlier
+            // releases pin `s.dependency "KlaviyoSwift", "x.y.z"`. Either form is read.
+            version: readNativeSdkVersion(
+              'klaviyo-react-native-sdk.podspec',
+              /(?:klaviyo_swift_version\s*=\s*|s\.dependency\s+"KlaviyoSwift",\s*)"([^"]+)"/
+            ),
           },
           {
             key: 'android',
