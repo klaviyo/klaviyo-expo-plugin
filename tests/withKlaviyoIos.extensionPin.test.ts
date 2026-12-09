@@ -124,6 +124,23 @@ describe('withKlaviyoPodfile - extension pod pin', () => {
       expect(updated).toBe(withTarget(`pod 'KlaviyoSwiftExtension', '5.8.0' ${MARKER}`));
     });
 
+    it('suggests the pinned line, not the bare one, when the target has no pod', async () => {
+      installSdk('klaviyo_swift_version = "5.7.0"');
+      await runAndGetWrites(withTarget("# pod 'KlaviyoSwiftExtension'"));
+      const warnings = warn.mock.calls.map((c: unknown[]) => String(c[0]));
+      const missing = warnings.find((w) => w.includes('declares no')) as string;
+      expect(missing).toContain(`pod 'KlaviyoSwiftExtension', '5.7.0' ${MARKER}`);
+    });
+
+    it('suggests the bare line when there is no exact version to pin to', async () => {
+      installSdk('klaviyo_swift_version = "rel/5.7.0"');
+      await runAndGetWrites(withTarget("# pod 'KlaviyoSwiftExtension'"));
+      const warnings = warn.mock.calls.map((c: unknown[]) => String(c[0]));
+      const missing = warnings.find((w) => w.includes('declares no')) as string;
+      expect(missing).toContain("Add pod 'KlaviyoSwiftExtension' to it");
+      expect(missing).not.toContain(MARKER);
+    });
+
     it('does not write when the pin is already current', async () => {
       installSdk('klaviyo_swift_version = "5.7.0"');
       const writes = await runAndGetWrites(withTarget(`pod 'KlaviyoSwiftExtension', '5.7.0' ${MARKER}`));

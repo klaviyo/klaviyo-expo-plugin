@@ -172,8 +172,6 @@ const withKlaviyoPluginConfigurationPlist: ConfigPlugin = config => {
   });
 };
 
-const NSE_POD_DECLARATION = "pod 'KlaviyoSwiftExtension'";
-
 const NSE_TARGET_NAME = "KlaviyoNotificationServiceExtension";
 const NSE_EXT_FILES = [
   "KlaviyoNotificationService.swift",
@@ -370,7 +368,7 @@ const withKlaviyoPodfile: ConfigPlugin<KlaviyoPluginIosProps> = (config) => {
         } else if (!/^[ \t]*pod\s+['"]KlaviyoSwiftExtension['"]/m.test(nseBlock[2])) {
           KlaviyoLog.warn(
             `The ${NSE_TARGET_NAME} target exists in the Podfile but declares no ` +
-              `KlaviyoSwiftExtension pod. Add ${NSE_POD_DECLARATION} to it, or remove the ` +
+              `KlaviyoSwiftExtension pod. Add ${extensionPodDeclaration(extensionPin)} to it, or remove the ` +
               'target and re-run prebuild, so rich push notifications work.'
           );
         } else {
