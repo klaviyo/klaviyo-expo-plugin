@@ -33,27 +33,20 @@ export interface ExtensionPodUpdate {
 /**
  * Updates the pod line inside the extension target's block of an existing Podfile.
  *
- *   - A line the plugin pinned: moved to the current pin. If klaviyo-react-native-sdk now pins a
- *     range or a branch (readable, but nothing exact to follow), the plugin's version is removed,
- *     as for a fresh target. If the podspec can't be read, the line is left as written with a
- *     warning, because the right version is unknown.
+ *   - A line the plugin pinned: moved to the current pin. If there is no exact version to pin to now
+ *     (the podspec can't be read, or doesn't pin an exact one), left as written, with a warning, because the
+ *     right version is unknown.
  *   - The bare unversioned line earlier plugin versions wrote: pinned, when a pin is known.
  *   - Anything else, such as a version or option the consumer chose: left alone.
  */
-export function updateExtensionPod(block: string, pin?: string, readable = false): ExtensionPodUpdate {
+export function updateExtensionPod(block: string, pin?: string): ExtensionPodUpdate {
   const managed = block.match(MANAGED_LINE);
   if (managed) {
-    if (!pin && readable) {
-      return {
-        block: block.replace(MANAGED_LINE, () => `${managed[1]}${extensionPodDeclaration()}`),
-        note: 'Removed the KlaviyoSwiftExtension pod pin, because klaviyo-react-native-sdk no longer pins an exact native version'
-      };
-    }
     if (!pin) {
       return {
         block,
         warning:
-          'Could not read the native iOS SDK version klaviyo-react-native-sdk pins, so the ' +
+          'Could not find an exact native iOS SDK version in the klaviyo-react-native-sdk podspec, so the ' +
           `KlaviyoSwiftExtension pod was left at the version the plugin pinned earlier. ${EXTENSION_POD_MARKER} marks the line.`
       };
     }
