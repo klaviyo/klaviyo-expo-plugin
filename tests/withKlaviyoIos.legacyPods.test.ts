@@ -114,6 +114,45 @@ describe('withKlaviyoPodfileEnvVars - legacy CocoaPods block', () => {
     expect(count(podfile, BEGIN)).toBe(1);
   });
 
+  describe('when the Podfile already declares its own sources', () => {
+    const PRIVATE_SOURCE = "source 'https://example.com/private-specs.git'";
+    const blockOf = (podfile: string) => podfile.slice(podfile.indexOf(BEGIN), podfile.indexOf(END) + END.length);
+
+    it('adds only the Klaviyo source, above theirs, and leaves their lines alone', async () => {
+      const podfile = await runAndGetLegacyWrite(`${PRIVATE_SOURCE}\n${base}`);
+      // Their line is the one that chose trunk-or-mirror. Our trunk line above it would change which source wins a tie.
+      expect(blockOf(podfile).split('\n')).toEqual([BEGIN, KLAVIYO_SOURCE, END]);
+      expect(podfile).not.toContain(CDN_SOURCE);
+      expect(podfile).toContain(PRIVATE_SOURCE);
+      expect(podfile.indexOf(KLAVIYO_SOURCE)).toBeLessThan(podfile.indexOf(PRIVATE_SOURCE));
+    });
+
+    it('does not add a second trunk line when the Podfile already lists one', async () => {
+      const podfile = await runAndGetLegacyWrite(`${CDN_SOURCE}\n${base}`);
+      expect(blockOf(podfile).split('\n')).toEqual([BEGIN, KLAVIYO_SOURCE, END]);
+      expect(count(podfile, CDN_SOURCE)).toBe(1);
+    });
+
+    it('ignores a commented-out source line', async () => {
+      const podfile = await runAndGetLegacyWrite(`# ${PRIVATE_SOURCE}\n${base}`);
+      expect(blockOf(podfile).split('\n')).toEqual([BEGIN, KLAVIYO_SOURCE, CDN_SOURCE, END]);
+    });
+
+    it('makes the same choice on a re-run', async () => {
+      const first = await runAndGetLegacyWrite(`${PRIVATE_SOURCE}\n${base}`);
+      jest.clearAllMocks();
+      const second = await runAndGetLegacyWrite(first);
+      expect(second).toBe(first);
+    });
+
+    it('goes back to both lines when their sources are removed', async () => {
+      const first = await runAndGetLegacyWrite(`${PRIVATE_SOURCE}\n${base}`);
+      jest.clearAllMocks();
+      const second = await runAndGetLegacyWrite(first.replace(`${PRIVATE_SOURCE}\n`, ''));
+      expect(blockOf(second).split('\n')).toEqual([BEGIN, KLAVIYO_SOURCE, CDN_SOURCE, END]);
+    });
+  });
+
   describe('only when the installed klaviyo-react-native-sdk needs it', () => {
     const existsSync = fs.existsSync as unknown as jest.Mock;
     const readFileSync = fs.readFileSync as unknown as jest.Mock;

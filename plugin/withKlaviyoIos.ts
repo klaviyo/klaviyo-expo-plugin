@@ -282,17 +282,24 @@ const withKlaviyoPodfileEnvVars: ConfigPlugin<KlaviyoPluginIosProps> = (config, 
         // needed) instead of adding a second copy.
         podfileContent = podfileContent.replace(/# @klaviyo-legacy-pods begin[\s\S]*?# @klaviyo-legacy-pods end\n?/g, '');
         const legacyPods = resolveLegacyPodsSource(config.modRequest.projectRoot);
+        // Declaring any `source` turns off CocoaPods' implicit trunk, so a Podfile that already has `source`
+        // lines (a private specs repo, a patched fork, a trunk mirror) has chosen its own. CocoaPods breaks a
+        // tie between sources by their order, so adding the CDN above theirs would change which one wins.
+        // In that case add only the Klaviyo line, and leave their lines as they are. The block is stripped
+        // above, so this looks at the app's own lines, and a re-run makes the same choice.
+        const declaresOwnSources = /^[ \t]*source[ \t]+['"]/m.test(podfileContent);
         const legacyPodsBlock = legacyPods.url
           ? [
               '# @klaviyo-legacy-pods begin',
               `source '${legacyPods.url}'`,
-              "source 'https://cdn.cocoapods.org/'",
+              ...(declaresOwnSources ? [] : ["source 'https://cdn.cocoapods.org/'"]),
               '# @klaviyo-legacy-pods end',
             ].join('\n') + '\n'
           : '';
         KlaviyoLog.log(
           legacyPods.url
-            ? `Added the Klaviyo CocoaPods source ${legacyPods.url} to the Podfile (${legacyPods.reason})`
+            ? `Added the Klaviyo CocoaPods source ${legacyPods.url} to the Podfile (${legacyPods.reason})` +
+                (declaresOwnSources ? '; the Podfile already declares sources, so its own trunk line is kept' : '')
             : `Did not add the Klaviyo CocoaPods source to the Podfile (${legacyPods.reason})`
         );
 

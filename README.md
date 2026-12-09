@@ -243,7 +243,7 @@ source 'https://cdn.cocoapods.org/'
 # @klaviyo-legacy-pods end
 ```
 
-- Keep both lines. The second keeps CocoaPods trunk for your other pods.
+- Keep both lines. The second keeps CocoaPods trunk for your other pods. If your Podfile already declares `source` lines, the plugin adds only the Klaviyo line, above yours, and leaves yours as they are.
 - Running `prebuild` again replaces the block, so edit your Podfile outside the markers. If you manage `ios/Podfile` yourself and don't run prebuild, add the same lines to the top of your Podfile.
 - The plugin pins `pod 'KlaviyoSwiftExtension'` to the exact native version your `klaviyo-react-native-sdk` pins, so the extension and the app run the same version. Run prebuild again after you upgrade the RN SDK. A `pod 'KlaviyoSwiftExtension'` line you set yourself is left as it is.
 - If `pod install` can't find a version that was published recently, your local copy of the source is out of date. Run `pod install --repo-update`.
