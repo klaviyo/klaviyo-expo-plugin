@@ -222,7 +222,7 @@ export default function AppLayout() {
           tabBarButtonTestID: 'profile_tab',
           headerRight: () => <BuildInfoButton />,
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person" size={size} color={color} />
+            <Ionicons name="person" size={size} color={color as string} />
           ),
         }}
       />
@@ -232,7 +232,7 @@ export default function AppLayout() {
           title: 'Forms',
           tabBarButtonTestID: 'forms_tab',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="document-text" size={size} color={color} />
+            <Ionicons name="document-text" size={size} color={color as string} />
           ),
         }}
       />
@@ -242,7 +242,7 @@ export default function AppLayout() {
           title: 'Push',
           tabBarButtonTestID: 'push_tab',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="notifications" size={size} color={color} />
+            <Ionicons name="notifications" size={size} color={color as string} />
           ),
         }}
       />
@@ -252,7 +252,7 @@ export default function AppLayout() {
           title: 'Geofencing',
           tabBarButtonTestID: 'geofencing_tab',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="location" size={size} color={color} />
+            <Ionicons name="location" size={size} color={color as string} />
           ),
         }}
       />

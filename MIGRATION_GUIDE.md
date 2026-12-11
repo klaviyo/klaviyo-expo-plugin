@@ -2,6 +2,67 @@
 
 This guide outlines how to migrate when upgrading to newer versions of the Klaviyo Expo plugin.
 
+## Migrating to v1.2.0
+
+### iOS: the plugin adds Klaviyo's CocoaPods source
+
+`klaviyo-react-native-sdk` 2.8.0 needs native iOS SDK 5.7.0, and CocoaPods trunk stopped at 5.6.0.
+Releases after it are served from the `Specs/` folder of
+[klaviyo-swift-sdk](https://github.com/klaviyo/klaviyo-swift-sdk), as a CocoaPods source, until the
+May 2027 release. Plugin 1.2.0 writes that source for you. After you upgrade the plugin and the RN
+SDK, run `npx expo prebuild` again. It adds this block at the top of `ios/Podfile`:
+
+```ruby
+# @klaviyo-legacy-pods begin
+source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
+source 'https://cdn.cocoapods.org/'
+# @klaviyo-legacy-pods end
+```
+
+- If your Podfile already declares `source` lines, only the Klaviyo line is added, above yours.
+- The plugin also pins `pod 'KlaviyoSwiftExtension'` to the native version the RN SDK pins, so the
+  extension matches the app. A line you set yourself is left as it is.
+- If `pod install` can't find a version that was published recently, run `pod install --repo-update`.
+- Apps on `klaviyo-react-native-sdk` 2.7.0 or earlier pin native 5.6.0 or older, which trunk serves,
+  and need nothing.
+
+**If you can't upgrade the plugin yet:** the plugin's peer range allows `klaviyo-react-native-sdk`
+2.8.0, so an app on plugin 1.1.x can pick it up with a normal `npm update`. Its `pod install` then
+fails with `None of your spec sources contain a spec satisfying the dependency: KlaviyoSwift`. Add
+the two `source` lines above to the top of `ios/Podfile` yourself, or stay on RN SDK 2.7.0 until you
+upgrade the plugin.
+
+See [Native iOS SDK source](./README.md#native-ios-sdk-source) in the README.
+
+## Migrating to v1.1.1
+
+### `klaviyo-react-native-sdk` is now a peer dependency
+
+The plugin now declares `klaviyo-react-native-sdk` `^2.5.0` as a required peer dependency. You
+already install it yourself, so nothing changes for apps on 2.5.0 or later. If your app depends on
+an older version, npm 7+ stops the install with an `ERESOLVE` error (Yarn and pnpm print a peer
+dependency warning). Upgrade it:
+
+```bash
+npm install klaviyo-react-native-sdk@^2.5.0
+```
+
+### iOS geofencing: set the location purpose strings
+
+No plugin behavior changes here. The plugin has never written `NSLocation*UsageDescription` keys,
+and the README now says so. If `ios.geofencingEnabled` is `true`, make sure your app sets both
+`NSLocationWhenInUseUsageDescription` and `NSLocationAlwaysAndWhenInUseUsageDescription`, either
+through the `expo-location` config plugin or `ios.infoPlist`:
+
+```js
+["expo-location", {
+  "locationWhenInUsePermission": "We use your location to show offers for stores near you.",
+  "locationAlwaysAndWhenInUsePermission": "We use your location in the background to notify you about offers when you are near one of our stores."
+}]
+```
+
+See [iOS location purpose strings](./README.md#ios-location-purpose-strings-required) in the README.
+
 ## Migrating to v1.1.0
 
 ### Expo SDK 57: `expo prebuild` erases the native folders

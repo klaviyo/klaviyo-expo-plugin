@@ -5,6 +5,8 @@ import * as fs from 'fs';
 import { FileManager } from './support/fileManager';
 import { KlaviyoLog } from './support/logger';
 import { getPluginRoot } from './support/pluginResolver';
+import { resolveLegacyPodsSource, resolveExtensionPodPin } from './support/legacyPodsSource';
+import { extensionPodDeclaration, updateExtensionPod } from './support/extensionPod';
 
 /**
  * Version helpers come straight from @expo/config-plugins rather than being reimplemented here.
@@ -170,8 +172,6 @@ const withKlaviyoPluginConfigurationPlist: ConfigPlugin = config => {
   });
 };
 
-const NSE_POD_DECLARATION = "pod 'KlaviyoSwiftExtension'";
-
 const NSE_TARGET_NAME = "KlaviyoNotificationServiceExtension";
 const NSE_EXT_FILES = [
   "KlaviyoNotificationService.swift",
@@ -274,6 +274,35 @@ const withKlaviyoPodfileEnvVars: ConfigPlugin<KlaviyoPluginIosProps> = (config, 
         // Remove any existing Klaviyo env vars (idempotent)
         podfileContent = podfileContent.replace(/ENV\['KLAVIYO_INCLUDE_(?:LOCATION|FORMS)'\]\s*=\s*'[^']*'\n?/g, '');
 
+        // Legacy CocoaPods path, removed at the May 2027 sunset (MAGE-1879); SPM for Expo is MAGE-1420. Grep MAGE-1879
+        // for every piece: this block, the extension pod pin (support/extensionPod.ts) and the README section.
+        // CocoaPods source for the native SDK (until the May 2027 release): releases after 5.6.0
+        // are served from klaviyo-swift-sdk's Specs/ folder, not CocoaPods trunk. The block is
+        // delimited so a re-run of prebuild replaces it (or removes it, when it is no longer
+        // needed) instead of adding a second copy.
+        podfileContent = podfileContent.replace(/# @klaviyo-legacy-pods begin[\s\S]*?# @klaviyo-legacy-pods end\n?/g, '');
+        const legacyPods = resolveLegacyPodsSource(config.modRequest.projectRoot);
+        // Declaring any `source` turns off CocoaPods' implicit trunk, so a Podfile that already has `source`
+        // lines (a private specs repo, a patched fork, a trunk mirror) has chosen its own. CocoaPods breaks a
+        // tie between sources by their order, so adding the CDN above theirs would change which one wins.
+        // In that case add only the Klaviyo line, and leave their lines as they are. The block is stripped
+        // above, so this looks at the app's own lines, and a re-run makes the same choice.
+        const declaresOwnSources = /^[ \t]*source[ \t]+['"]/m.test(podfileContent);
+        const legacyPodsBlock = legacyPods.url
+          ? [
+              '# @klaviyo-legacy-pods begin',
+              `source '${legacyPods.url}'`,
+              ...(declaresOwnSources ? [] : ["source 'https://cdn.cocoapods.org/'"]),
+              '# @klaviyo-legacy-pods end',
+            ].join('\n') + '\n'
+          : '';
+        KlaviyoLog.log(
+          legacyPods.url
+            ? `Added the Klaviyo CocoaPods source ${legacyPods.url} to the Podfile (${legacyPods.reason})` +
+                (declaresOwnSources ? '; the Podfile already declares sources, so its own trunk line is kept' : '')
+            : `Did not add the Klaviyo CocoaPods source to the Podfile (${legacyPods.reason})`
+        );
+
         const locationVal = (props.geofencingEnabled ?? false) ? 'true' : 'false';
         const formsVal = (props.formsEnabled ?? true) ? 'true' : 'false';
 
@@ -282,7 +311,7 @@ const withKlaviyoPodfileEnvVars: ConfigPlugin<KlaviyoPluginIosProps> = (config, 
           `ENV['KLAVIYO_INCLUDE_FORMS'] = '${formsVal}'`,
         ];
 
-        podfileContent = envVars.join('\n') + '\n' + podfileContent;
+        podfileContent = legacyPodsBlock + envVars.join('\n') + '\n' + podfileContent;
         KlaviyoLog.log(`Set Podfile ENV vars: KLAVIYO_INCLUDE_LOCATION=${locationVal}, KLAVIYO_INCLUDE_FORMS=${formsVal}`);
 
         await FileManager.writeFile(podfilePath, podfileContent);
@@ -318,10 +347,13 @@ const withKlaviyoPodfile: ConfigPlugin<KlaviyoPluginIosProps> = (config) => {
           }
         }
         
+        // Pin the extension pod to the exact native version klaviyo-react-native-sdk pins for the app, so the
+        // two never differ. Unversioned when that version can't be read or isn't an exact release.
+        const extensionPin = resolveExtensionPodPin(config.modRequest.projectRoot);
         const podInsertion = `
   target 'KlaviyoNotificationServiceExtension' do
     ${usesFrameworks ? `use_frameworks!${linkageType ? ` :linkage => ${linkageType}` : ''}` : ''}
-    ${NSE_POD_DECLARATION}
+    ${extensionPodDeclaration(extensionPin)}
   end
   `;
         // Ruby accepts either quote style, and both patterns anchor to their keyword at a
@@ -338,11 +370,23 @@ const withKlaviyoPodfile: ConfigPlugin<KlaviyoPluginIosProps> = (config) => {
         } else if (!/^[ \t]*pod\s+['"]KlaviyoSwiftExtension['"]/m.test(nseBlock[2])) {
           KlaviyoLog.warn(
             `The ${NSE_TARGET_NAME} target exists in the Podfile but declares no ` +
-              `KlaviyoSwiftExtension pod. Add ${NSE_POD_DECLARATION} to it, or remove the ` +
+              `KlaviyoSwiftExtension pod. Add ${extensionPodDeclaration(extensionPin)} to it, or remove the ` +
               'target and re-run prebuild, so rich push notifications work.'
           );
+        } else {
+          // Declared already. Only a line the plugin wrote is updated (the bare unversioned one earlier
+          // versions wrote, or one carrying the plugin's marker). A version the consumer chose is left as written.
+          const update = updateExtensionPod(nseBlock[0], extensionPin);
+          if (update.warning) KlaviyoLog.warn(update.warning);
+          if (update.block !== nseBlock[0]) {
+            const start = nseBlock.index ?? 0;
+            await FileManager.writeFile(
+              `${iosRoot}/Podfile`,
+              podfile.slice(0, start) + update.block + podfile.slice(start + nseBlock[0].length)
+            );
+            if (update.note) KlaviyoLog.log(update.note);
+          }
         }
-        // Declared already: left as written, including any version the consumer pinned.
       } catch (err) {
         KlaviyoLog.log('Could not write Klaviyo changes to Podfile: ' + err);
       }
