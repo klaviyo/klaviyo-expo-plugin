@@ -4,7 +4,7 @@ const path = require("path");
 
 const swiftSource = {
   git: "https://github.com/klaviyo/klaviyo-swift-sdk.git",
-  commit: "88303c731342e931e1d3212611841a2c73f74a40",
+  commit: "ea4a93662d6cc174755e2867da5dd24b5aa4447a",
 };
 
 function pinNotificationExtensionSource(podfile) {

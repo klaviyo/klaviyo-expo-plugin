@@ -8,7 +8,7 @@ jest.unmock("fs");
 jest.unmock("path");
 
 const source =
-  ":git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :commit => '88303c731342e931e1d3212611841a2c73f74a40'";
+  ":git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :commit => 'ea4a93662d6cc174755e2867da5dd24b5aa4447a'";
 const fixture = `target 'App' do
   pod 'Other'
 end

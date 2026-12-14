@@ -46,31 +46,32 @@ export default function FormsScreen() {
   const log = (message: string) =>
     setActivity((current) => [...current, message].slice(-50));
 
-  useEffect(
-    () =>
-      Klaviyo.registerFormLifecycleHandler((event: FormLifecycleEvent) => {
+  useEffect(() => {
+    const stopObserving = Klaviyo.registerFormLifecycleHandler(
+      (event: FormLifecycleEvent) => {
         const metadata = {
           formId: event.formId,
           formName: event.formName,
-          ...(event.type === FormLifecycleEventType.WillDisplay
-            ? { formType: event.formType }
-            : {}),
           ...(event.type === FormLifecycleEventType.CtaClicked
             ? { buttonLabel: event.buttonLabel }
             : {}),
         };
-        if (event.type === FormLifecycleEventType.WillDisplay) {
-          const allow =
-            rejectedId.current === "" || event.formId !== rejectedId.current;
-          log(
-            `${event.type} ${JSON.stringify(metadata)} — ${allow ? "allow" : "reject"}`,
-          );
-          return allow;
-        }
         log(`${event.type} ${JSON.stringify(metadata)}`);
-      }),
-    [],
-  );
+      },
+    );
+    Klaviyo.registerFormWillDisplayHandler((form) => {
+      const allow =
+        rejectedId.current === "" || form.formId !== rejectedId.current;
+      log(
+        `formWillDisplay ${JSON.stringify(form)} — ${allow ? "allow" : "reject"}`,
+      );
+      return allow;
+    });
+    return () => {
+      Klaviyo.unregisterFormWillDisplayHandler();
+      stopObserving();
+    };
+  }, []);
 
   const register = (retry: boolean) => {
     if (!valid) return;

@@ -3,7 +3,13 @@ let slots: any[] = [];
 let effects: (() => void | (() => void))[] = [];
 let cleanup: (() => void) | void;
 const unsubscribe = jest.fn();
+const unregisterGate = jest.fn();
 let lifecycle: (event: any) => unknown;
+let gate: (form: {
+  formId: string;
+  formName: string;
+  formType: string;
+}) => boolean;
 const commands: string[] = [];
 const register = jest.fn();
 const open = jest.fn();
@@ -53,7 +59,6 @@ jest.mock(
   "klaviyo-react-native-sdk",
   () => ({
     FormLifecycleEventType: {
-      WillDisplay: "formWillDisplay",
       Shown: "formShown",
       Dismissed: "formDismissed",
       CtaClicked: "formCtaClicked",
@@ -63,6 +68,10 @@ jest.mock(
         lifecycle = handler;
         return unsubscribe;
       }),
+      registerFormWillDisplayHandler: jest.fn((handler: typeof gate) => {
+        gate = handler;
+      }),
+      unregisterFormWillDisplayHandler: unregisterGate,
       registerForInAppForms: (...args: any[]) => {
         commands.push("register");
         register(...args);
@@ -139,22 +148,23 @@ afterEach(() => {
 
 it("uses live trimmed exact reject IDs without re-registering and cleans up its handler", () => {
   const event = {
-    type: "formWillDisplay",
     formId: "AbC",
     formName: "Sale",
     formType: "modal",
   };
-  expect(lifecycle(event)).toBe(true);
+  expect(gate(event)).toBe(true);
   input("Reject form ID", " AbC ");
-  expect(lifecycle(event)).toBe(false);
-  expect(lifecycle({ ...event, formId: "abc" })).toBe(true);
+  expect(gate(event)).toBe(false);
+  expect(gate({ ...event, formId: "abc" })).toBe(true);
   input("Reject form ID", "");
-  expect(lifecycle(event)).toBe(true);
+  expect(gate(event)).toBe(true);
   expect(Klaviyo.registerFormLifecycleHandler).toHaveBeenCalledTimes(1);
+  expect(Klaviyo.registerFormWillDisplayHandler).toHaveBeenCalledTimes(1);
   expect(register).not.toHaveBeenCalled();
   cleanup?.();
   cleanup = undefined;
   expect(unsubscribe).toHaveBeenCalledTimes(1);
+  expect(unregisterGate).toHaveBeenCalledTimes(1);
 });
 
 it("keeps invalid edits off the active attempt and retries explicitly with zero replay", () => {
