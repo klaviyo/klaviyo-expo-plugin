@@ -98,14 +98,14 @@ jobs:
       BRANCH: ${{ needs.rel_branch.outputs.branch }}
       PIN_BRANCH: chore/pin-react-native-${{ needs.rel_branch.outputs.version }}
       REACT_NATIVE: ${{ inputs.react_native || github.event.client_payload.react_native }}
-      MAGE_APP_ID: ${{ secrets.MAGE_APP_ID }}
+      MAGE_APP_CLIENT_ID: ${{ secrets.MAGE_APP_CLIENT_ID }}
     steps:
       - name: Create klaviyo-mage token
         id: app-token
-        if: env.MAGE_APP_ID != ''
+        if: env.MAGE_APP_CLIENT_ID != ''
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ env.MAGE_APP_ID }}
+          client-id: ${{ env.MAGE_APP_CLIENT_ID }}
           private-key: ${{ secrets.MAGE_APP_PRIVATE_KEY }}
           owner: klaviyo
           repositories: ${{ github.event.repository.name }}
