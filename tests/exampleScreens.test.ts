@@ -8,6 +8,9 @@ jest.mock("react", () => ({
     () => undefined,
   ],
   useEffect: () => undefined,
+  // Pass-through, like useState above: the screens are rendered by calling them directly, outside a renderer.
+  useCallback: (callback: unknown) => callback,
+  useRef: (initial: unknown) => ({ current: initial }),
 }));
 jest.mock(
   "react-native",
@@ -96,6 +99,7 @@ const screens = [
   ["Forms", jest.requireActual("../example/app/forms").default],
   ["Push", jest.requireActual("../example/app/push").default],
   ["Geofencing", jest.requireActual("../example/app/geofencing").default],
+  ["Inbox", jest.requireActual("../example/app/inbox").default],
   [
     "Build info",
     jest.requireActual("../example/components/BuildInfoModal").BuildInfoModal,

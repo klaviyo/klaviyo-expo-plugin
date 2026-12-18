@@ -247,6 +247,16 @@ export default function AppLayout() {
         }}
       />
       <Tabs.Screen
+        name="inbox"
+        options={{
+          title: 'Inbox',
+          tabBarButtonTestID: 'inbox_tab',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="mail" size={size} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="geofencing"
         options={{
           title: 'Geofencing',
