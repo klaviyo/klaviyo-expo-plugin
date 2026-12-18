@@ -4,5 +4,6 @@
   { "sdk": "54", "react": "19.1.0", "reactNative": "0.81.5",  "expo": "~54.0.0", "configPlugins": "~54.0.5",  "supported": true  },
   { "sdk": "55", "react": "19.2.0", "reactNative": "0.83.10", "expo": "~55.0.0", "configPlugins": "~55.0.11", "supported": true  },
   { "sdk": "56", "react": "19.2.3", "reactNative": "0.85.3",  "expo": "~56.0.0", "configPlugins": "~56.0.16", "supported": true  },
-  { "sdk": "57", "react": "19.2.3", "reactNative": "0.86.3",  "expo": "~57.0.0", "configPlugins": "~57.0.9",  "supported": true  }
+  { "sdk": "57", "react": "19.2.3", "reactNative": "0.86.3",  "expo": "~57.0.0", "configPlugins": "~57.0.9",  "supported": true  },
+  { "sdk": "58", "react": "19.3.0", "reactNative": "0.88.1",  "expo": "~58.0.0", "configPlugins": "~58.0.13", "supported": true  }
 ]

@@ -34,7 +34,7 @@ unified versioning and use the `9.x`/`10.x` lines rather than matching the SDK m
 `facebookReactNativeVersion`). A combination Expo never shipped tests nothing a customer can hit.
 
 **`supported: false` rows are intentional, and non-blocking.** The matrix is deliberately wider
-than the support statement: README declares 54–57 supported, and CI additionally covers 52 and 53
+than the support statement: README declares 54–58 supported, and CI additionally covers 52 and 53
 because they were verified to build and launch. Those rows carry `continue-on-error`, so a
 regression on them is *visible* without gating a merge on an SDK the project explicitly disclaims.
 Supported rows (54+) fail the build as normal.
