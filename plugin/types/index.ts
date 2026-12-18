@@ -4,6 +4,7 @@ export interface KlaviyoPluginAndroidBaseProps {
   notificationColor?: string;
   geofencingEnabled?: boolean;
   formsEnabled?: boolean;
+  inboxEnabled?: boolean;
   automaticPushTokenForwarding?: boolean;
   automaticPushOpenTracking?: boolean;
 }
@@ -14,6 +15,7 @@ export interface KlaviyoPluginIosBaseProps  {
   devTeam?: string;
   geofencingEnabled?: boolean;
   formsEnabled?: boolean;
+  inboxEnabled?: boolean;
   includeNotificationServiceExtension?: boolean;
   automaticPushTokenForwarding?: boolean;
 }
@@ -29,6 +31,7 @@ export interface KlaviyoPluginAndroidProps extends KlaviyoPluginAndroidBaseProps
   notificationColor: string | undefined;
   geofencingEnabled: boolean;
   formsEnabled: boolean;
+  inboxEnabled: boolean;
   automaticPushOpenTracking: boolean;
 }
 
@@ -38,6 +41,7 @@ export interface KlaviyoPluginIosProps extends KlaviyoPluginIosBaseProps {
   devTeam: string | undefined;
   geofencingEnabled?: boolean;
   formsEnabled: boolean;
+  inboxEnabled: boolean;
   includeNotificationServiceExtension: boolean;
 }
 
@@ -52,6 +56,8 @@ const ANDROID_DEFAULTS: KlaviyoPluginAndroidProps = {
   notificationColor: undefined,
   geofencingEnabled: false,
   formsEnabled: true,
+  // Opt-in, like the native SDKs: Mobile Inbox is not included unless the app asks for it.
+  inboxEnabled: false,
   // On by default so upgrades keep tracking opens. Before v1.0.0 the removed openTracking prop
   // defaulted to true and injected handlePush into MainActivity; the native trampoline replaces
   // that, but only when this flag is written to the manifest.
@@ -63,6 +69,7 @@ const IOS_DEFAULTS: KlaviyoPluginIosProps = {
   codeSigningStyle: "Automatic",
   devTeam: undefined,
   formsEnabled: true,
+  inboxEnabled: false,
   includeNotificationServiceExtension: true
 };
 
