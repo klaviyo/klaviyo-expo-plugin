@@ -47,6 +47,10 @@ async function runAndGetFlagsWrite(podfileContent: string, props = createMockIos
 
 const inboxValues = (podfile: string) => Array.from(podfile.matchAll(INBOX), (m) => m[1]);
 
+/** Only assignments that are code: at the start of a line, not inside a comment. */
+const activeValues = (podfile: string, flag: string) =>
+  Array.from(podfile.matchAll(new RegExp(`^[ \\t]*ENV\\['KLAVIYO_INCLUDE_${flag}'\\][ \\t]*=[ \\t]*'([^']*)'`, 'gm')), (m) => m[1]);
+
 describe('withKlaviyoPodfileEnvVars - KLAVIYO_INCLUDE_INBOX', () => {
   beforeEach(() => jest.clearAllMocks());
 
@@ -81,5 +85,35 @@ describe('withKlaviyoPodfileEnvVars - KLAVIYO_INCLUDE_INBOX', () => {
   it('keeps the rest of the Podfile intact', async () => {
     const podfile = await runAndGetFlagsWrite(base, createMockIosProps({ inboxEnabled: true }));
     expect(podfile).toContain(base);
+  });
+
+  describe('what an earlier prebuild left behind', () => {
+    // Matching inside a comment used to drop the comment's newline, which commented out the line after it
+    // (`# target 'App' do`) and left an unmatched `end`, so `pod install` failed.
+    it.each(['INBOX', 'LOCATION', 'FORMS'])('keeps a commented-out %s assignment and the line after it', async (flag) => {
+      const commented = `# ENV['KLAVIYO_INCLUDE_${flag}'] = 'false'\ntarget 'App' do\nend\n`;
+      const podfile = await runAndGetFlagsWrite(commented, createMockIosProps({ inboxEnabled: true }));
+      expect(podfile).toContain(commented);
+      expect(activeValues(podfile, flag)).toHaveLength(1);
+    });
+
+    it('still replaces an assignment that is code, even when a comment mentions it above', async () => {
+      const earlier = `# ENV['KLAVIYO_INCLUDE_INBOX'] = 'false'\nENV['KLAVIYO_INCLUDE_INBOX'] = 'false'\ntarget 'App' do\nend\n`;
+      const podfile = await runAndGetFlagsWrite(earlier, createMockIosProps({ inboxEnabled: true }));
+      expect(podfile).toContain("# ENV['KLAVIYO_INCLUDE_INBOX'] = 'false'\ntarget 'App' do\nend\n");
+      expect(activeValues(podfile, 'INBOX')).toEqual(['true']);
+    });
+
+    it('replaces an indented assignment', async () => {
+      const podfile = await runAndGetFlagsWrite(`  ENV['KLAVIYO_INCLUDE_INBOX'] = 'false'\ntarget 'App' do\nend\n`, createMockIosProps({ inboxEnabled: true }));
+      expect(activeValues(podfile, 'INBOX')).toEqual(['true']);
+      expect(podfile).toContain("target 'App' do\nend\n");
+    });
+
+    it('replaces an assignment that ends in a Windows line ending without joining the next line to it', async () => {
+      const podfile = await runAndGetFlagsWrite(`ENV['KLAVIYO_INCLUDE_INBOX'] = 'false'\r\ntarget 'App' do\r\nend\r\n`, createMockIosProps({ inboxEnabled: true }));
+      expect(activeValues(podfile, 'INBOX')).toEqual(['true']);
+      expect(podfile).toContain("target 'App' do\r\nend\r\n");
+    });
   });
 });

@@ -272,8 +272,9 @@ const withKlaviyoPodfileEnvVars: ConfigPlugin<KlaviyoPluginIosProps> = (config, 
       try {
         let podfileContent = await FileManager.readFile(podfilePath);
 
-        // Remove any existing Klaviyo env vars (idempotent)
-        podfileContent = podfileContent.replace(/ENV\['KLAVIYO_INCLUDE_(?:LOCATION|FORMS|INBOX)'\]\s*=\s*'[^']*'\n?/g, '');
+        // Remove any existing Klaviyo env vars (idempotent). Anchored to the start of a line so a commented-out
+        // assignment is kept: matching inside the comment would drop its newline and comment out the next line.
+        podfileContent = podfileContent.replace(/^[ \t]*ENV\['KLAVIYO_INCLUDE_(?:LOCATION|FORMS|INBOX)'\][ \t]*=[ \t]*'[^']*'[ \t]*(?:\r?\n)?/gm, '');
 
         // Legacy CocoaPods path, removed at the May 2027 sunset (MAGE-1879); SPM for Expo is MAGE-1420. Grep MAGE-1879
         // for every piece: this block, the extension pod pin (support/extensionPod.ts) and the README section.
