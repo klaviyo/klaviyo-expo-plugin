@@ -113,7 +113,8 @@ module.exports = () => {
             notificationIconFilePath: './assets/images/ic_notification.png',
             notificationColor: '#FF0000',
             geofencingEnabled: true,
-            formsEnabled: true
+            formsEnabled: true,
+            inboxEnabled: true,
           },
           ios: {
             badgeAutoclearing: true,
@@ -122,6 +123,7 @@ module.exports = () => {
             devTeam: process.env.APPLE_TEAM_ID || 'XXXXXXXXXX',
             geofencingEnabled: true,
             formsEnabled: true,
+            inboxEnabled: true,
             includeNotificationServiceExtension: true,
           },
         },
