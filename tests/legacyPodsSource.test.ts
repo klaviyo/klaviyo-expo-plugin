@@ -7,6 +7,7 @@
 import * as fs from 'fs';
 import {
   DEFAULT_LEGACY_PODS_SOURCE,
+  nativeSdkIncludesInbox,
   needsLegacyPodsSource,
   parseNativeSdkRequirement,
   parseNativeSdkVersion,
@@ -174,5 +175,19 @@ describe('resolveExtensionPodPin', () => {
       throw new Error('EACCES');
     });
     expect(resolveExtensionPodPin('/work/app')).toBeUndefined();
+  });
+});
+
+describe('nativeSdkIncludesInbox', () => {
+  it.each(['5.8.0', '5.8.1', '5.9.0', '6.0.0', '10.0.0'])('is true for %s, which includes Mobile Inbox', (version) => {
+    expect(nativeSdkIncludesInbox(version)).toBe(true);
+  });
+
+  it.each(['5.7.0', '5.7.9', '5.6.0', '5.0.0', '4.9.9'])('is false for %s, which predates it', (version) => {
+    expect(nativeSdkIncludesInbox(version)).toBe(false);
+  });
+
+  it('is true when the version is unknown, because a warning would be a guess', () => {
+    expect(nativeSdkIncludesInbox(undefined)).toBe(true);
   });
 });
