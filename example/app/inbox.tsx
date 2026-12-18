@@ -43,6 +43,9 @@ export default function InboxScreen() {
 
   // A slow response must not overwrite a newer one.
   const latestRequest = useRef(0);
+  // Set synchronously: a state flag only changes on the next render, so two quick presses on Load more could
+  // both get past it and fetch the same cursor, and append the same messages twice.
+  const isLoadingMore = useRef(false);
 
   const fail = useCallback((error: unknown) => {
     if (error instanceof InboxError && error.code === InboxErrorCode.Unavailable) {
@@ -74,7 +77,8 @@ export default function InboxScreen() {
   }, [fail]);
 
   const loadMore = useCallback(async () => {
-    if (!nextCursor) return;
+    if (!nextCursor || isLoadingMore.current) return;
+    isLoadingMore.current = true;
     const request = latestRequest.current;
     setIsLoading(true);
     try {
@@ -83,9 +87,11 @@ export default function InboxScreen() {
       setMessages((current) => [...current, ...page.messages]);
       setNextCursor(page.nextCursor);
     } catch (error) {
-      fail(error);
+      // A refresh that started meanwhile owns the error and loading state now.
+      if (request === latestRequest.current) fail(error);
     } finally {
-      setIsLoading(false);
+      isLoadingMore.current = false;
+      if (request === latestRequest.current) setIsLoading(false);
     }
   }, [nextCursor, fail]);
 
