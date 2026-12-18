@@ -20,6 +20,7 @@
     - [Configuration](#geofencing-configuration)
     - [Requesting Permissions](#requesting-permissions)
   - [In-App Forms](#in-app-forms)
+  - [Mobile Inbox](#mobile-inbox)
   - [Example app](#example-app)
   - [Troubleshooting](#troubleshooting)
   - [License](#license)
@@ -536,6 +537,34 @@ By default, the full forms module is included on both platforms, which enables i
 ```
 
 When disabled on Android, only the lightweight `forms-core` module is included. On iOS, the `KLAVIYO_INCLUDE_FORMS` Podfile ENV var is set to `'false'`, which tells the RN SDK's podspec to exclude the KlaviyoForms pod dependency. The SDK will still function normally on both platforms, but any calls to forms APIs will no-op gracefully.
+
+## Mobile Inbox
+
+Mobile Inbox keeps the Klaviyo pushes delivered to a device in an on-device inbox, so your app can show them in its own UI. It is not included by default. To turn it on, set `inboxEnabled` for each platform you ship, then run prebuild again:
+
+```json
+{
+  "expo": {
+    "plugins": [
+      [
+        "klaviyo-expo-plugin",
+        {
+          "android": {
+            "inboxEnabled": true
+          },
+          "ios": {
+            "inboxEnabled": true
+          }
+        }
+      ]
+    ]
+  }
+}
+```
+
+On Android the plugin sets the `klaviyoIncludeInbox` gradle property, and nothing more is needed. On iOS the plugin sets the `KLAVIYO_INCLUDE_INBOX` Podfile ENV var and adds the `KlaviyoInboxExtension` pod to the Notification Service Extension it generates, whose code stores each push. That needs `ios.includeNotificationServiceExtension` to stay `true`. If you use your own extension instead, follow the iOS setup in the [React Native SDK's Mobile Inbox documentation](https://github.com/klaviyo/klaviyo-react-native-sdk#mobile-inbox) to add the capture call yourself.
+
+For fetching messages, updating their state and observing changes, see the [React Native SDK's Mobile Inbox documentation](https://github.com/klaviyo/klaviyo-react-native-sdk#mobile-inbox). The example app has an Inbox tab that shows a minimal implementation.
 
 ## Example app
 
