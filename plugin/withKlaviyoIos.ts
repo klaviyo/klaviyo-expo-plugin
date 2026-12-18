@@ -256,10 +256,11 @@ const withGeofencingBackgroundMode: ConfigPlugin<KlaviyoPluginIosProps> = (confi
 
 /**
  * Writes explicit ENV vars to the top of the Podfile so the podspec and the RN SDK
- * can conditionally include KlaviyoLocation and KlaviyoForms.
+ * can conditionally include KlaviyoLocation, KlaviyoForms and KlaviyoInbox.
  *
  * - KLAVIYO_INCLUDE_LOCATION: 'true' when geofencingEnabled (default false, opt-in)
  * - KLAVIYO_INCLUDE_FORMS:    'true' when formsEnabled    (default true, opt-out)
+ * - KLAVIYO_INCLUDE_INBOX:    'true' when inboxEnabled    (default false, opt-in)
  */
 const withKlaviyoPodfileEnvVars: ConfigPlugin<KlaviyoPluginIosProps> = (config, props) => {
   return withDangerousMod(config, [
@@ -272,7 +273,7 @@ const withKlaviyoPodfileEnvVars: ConfigPlugin<KlaviyoPluginIosProps> = (config, 
         let podfileContent = await FileManager.readFile(podfilePath);
 
         // Remove any existing Klaviyo env vars (idempotent)
-        podfileContent = podfileContent.replace(/ENV\['KLAVIYO_INCLUDE_(?:LOCATION|FORMS)'\]\s*=\s*'[^']*'\n?/g, '');
+        podfileContent = podfileContent.replace(/ENV\['KLAVIYO_INCLUDE_(?:LOCATION|FORMS|INBOX)'\]\s*=\s*'[^']*'\n?/g, '');
 
         // Legacy CocoaPods path, removed at the May 2027 sunset (MAGE-1879); SPM for Expo is MAGE-1420. Grep MAGE-1879
         // for every piece: this block, the extension pod pin (support/extensionPod.ts) and the README section.
@@ -305,14 +306,16 @@ const withKlaviyoPodfileEnvVars: ConfigPlugin<KlaviyoPluginIosProps> = (config, 
 
         const locationVal = (props.geofencingEnabled ?? false) ? 'true' : 'false';
         const formsVal = (props.formsEnabled ?? true) ? 'true' : 'false';
+        const inboxVal = (props.inboxEnabled ?? false) ? 'true' : 'false';
 
         const envVars = [
           `ENV['KLAVIYO_INCLUDE_LOCATION'] = '${locationVal}'`,
           `ENV['KLAVIYO_INCLUDE_FORMS'] = '${formsVal}'`,
+          `ENV['KLAVIYO_INCLUDE_INBOX'] = '${inboxVal}'`,
         ];
 
         podfileContent = legacyPodsBlock + envVars.join('\n') + '\n' + podfileContent;
-        KlaviyoLog.log(`Set Podfile ENV vars: KLAVIYO_INCLUDE_LOCATION=${locationVal}, KLAVIYO_INCLUDE_FORMS=${formsVal}`);
+        KlaviyoLog.log(`Set Podfile ENV vars: KLAVIYO_INCLUDE_LOCATION=${locationVal}, KLAVIYO_INCLUDE_FORMS=${formsVal}, KLAVIYO_INCLUDE_INBOX=${inboxVal}`);
 
         await FileManager.writeFile(podfilePath, podfileContent);
       } catch (err) {
