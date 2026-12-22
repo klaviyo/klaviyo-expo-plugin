@@ -143,6 +143,16 @@ export function updateInboxExtensionPod(block: string, enabled: boolean, pin?: s
         `to add the Inbox pod after. Add ${inboxExtensionPodDeclaration(pin)} to the target so Mobile Inbox captures pushes.`
     };
   }
+  // A trailing comma (optionally followed by a comment) means the pod continues on the next line, so inserting
+  // after this line would split the statement and break the Podfile.
+  if (/,[ \t]*(#[^\n]*)?\r?\n?$/.test(swift[0])) {
+    return {
+      block,
+      warning:
+        'ios.inboxEnabled is true but the KlaviyoSwiftExtension pod in the notification service extension target spans ' +
+        `more than one line, so the Inbox pod was not added. Add ${inboxExtensionPodDeclaration(pin)} to the target yourself.`
+    };
+  }
   const eol = swift[0].match(/\r?\n$/)?.[0] ?? '\n';
   const swiftLine = swift[0].endsWith('\n') ? swift[0] : `${swift[0]}${eol}`;
   return {
