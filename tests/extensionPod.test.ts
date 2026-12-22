@@ -150,6 +150,16 @@ describe('updateInboxExtensionPod', () => {
       expect(result.block.match(/^\s*pod 'KlaviyoInboxExtension'/gm)).toHaveLength(1);
     });
 
+    it.each([
+      ['a trailing comma', "pod 'KlaviyoSwiftExtension',\n      '5.8.0'"],
+      ['a trailing comma and comment', "pod 'KlaviyoSwiftExtension', # pinned\n      '5.8.0'"]
+    ])('warns, and changes nothing, when the KlaviyoSwiftExtension pod spans lines (%s)', (_name, pod) => {
+      const input = `  target 'KlaviyoNotificationServiceExtension' do\n    ${pod}\n  end`;
+      const result = updateInboxExtensionPod(input, true, '5.8.0');
+      expect(result.block).toBe(input);
+      expect(result.warning).toContain(INBOX_PINNED('5.8.0'));
+    });
+
     it('warns, and changes nothing, when the target has no KlaviyoSwiftExtension pod to follow', () => {
       const input = block("# pod 'KlaviyoSwiftExtension'");
       const result = updateInboxExtensionPod(input, true, '5.8.0');
