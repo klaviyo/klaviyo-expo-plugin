@@ -70,3 +70,93 @@ export function updateExtensionPod(block: string, pin?: string): ExtensionPodUpd
 
   return { block };
 }
+
+/**
+ * Trailing comment on the `pod 'KlaviyoInboxExtension'` line the plugin wrote and owns. Always written, pinned
+ * or not, unlike the extension pod's marker, so turning Mobile Inbox off removes only the plugin's own line and a
+ * line the consumer added is never touched.
+ */
+export const INBOX_EXTENSION_POD_MARKER = '# @klaviyo-inbox-extension-pin';
+
+/** The Mobile Inbox extension pod line to write: marked, and pinned when a version is known. */
+export function inboxExtensionPodDeclaration(pin?: string): string {
+  return pin
+    ? `pod 'KlaviyoInboxExtension', '${pin}' ${INBOX_EXTENSION_POD_MARKER}`
+    : `pod 'KlaviyoInboxExtension' ${INBOX_EXTENSION_POD_MARKER}`;
+}
+
+// A line the plugin wrote, with its trailing newline so removing it leaves no blank line behind.
+const INBOX_MANAGED_LINE = new RegExp(
+  `^([ \\t]*)pod[ \\t]+['"]KlaviyoInboxExtension['"][^\\n]*${INBOX_EXTENSION_POD_MARKER}[^\\n]*(?:\\r?\\n)?`,
+  'm'
+);
+// Any KlaviyoInboxExtension pod line, including one the consumer wrote. A commented-out line never matches.
+const INBOX_ANY_LINE = /^[ \t]*pod[ \t]+['"]KlaviyoInboxExtension['"]/m;
+const SWIFT_EXTENSION_LINE = /^([ \t]*)pod[ \t]+['"]KlaviyoSwiftExtension['"][^\n]*(?:\r?\n)?/m;
+
+/**
+ * Brings the extension target's block in line with ios.inboxEnabled:
+ *
+ *   - On and no line yet: adds the marked line under the KlaviyoSwiftExtension pod.
+ *   - On and a line the plugin wrote: moved to the current pin. With no exact version to pin to now, left as
+ *     written, with a warning if it holds a version, because the right one is unknown.
+ *   - On and a line the consumer wrote: left alone.
+ *   - Off: removes a line the plugin wrote, and nothing else.
+ */
+export function updateInboxExtensionPod(block: string, enabled: boolean, pin?: string): ExtensionPodUpdate {
+  const managed = block.match(INBOX_MANAGED_LINE);
+
+  if (!enabled) {
+    if (!managed) return { block };
+    return {
+      block: block.replace(INBOX_MANAGED_LINE, ''),
+      note: 'Removed the KlaviyoInboxExtension pod (ios.inboxEnabled is off)'
+    };
+  }
+
+  if (managed) {
+    const newline = managed[0].match(/\r?\n$/)?.[0] ?? '';
+    const line = `${managed[1]}${inboxExtensionPodDeclaration(pin)}${newline}`;
+    if (managed[0] === line) return { block };
+    if (!pin && /,[ \t]*['"]/.test(managed[0])) {
+      return {
+        block,
+        warning:
+          'Could not find an exact native iOS SDK version in the klaviyo-react-native-sdk podspec, so the ' +
+          `KlaviyoInboxExtension pod was left at the version the plugin pinned earlier. ${INBOX_EXTENSION_POD_MARKER} marks the line.`
+      };
+    }
+    return {
+      block: block.replace(INBOX_MANAGED_LINE, () => line),
+      note: pin ? `Moved the KlaviyoInboxExtension pod pin to ${pin}` : 'Unpinned the KlaviyoInboxExtension pod'
+    };
+  }
+
+  if (INBOX_ANY_LINE.test(block)) return { block };
+
+  const swift = block.match(SWIFT_EXTENSION_LINE);
+  if (!swift) {
+    return {
+      block,
+      warning:
+        'ios.inboxEnabled is true but the notification service extension target declares no KlaviyoSwiftExtension pod ' +
+        `to add the Inbox pod after. Add ${inboxExtensionPodDeclaration(pin)} to the target so Mobile Inbox captures pushes.`
+    };
+  }
+  // A trailing comma (optionally followed by a comment) means the pod continues on the next line, so inserting
+  // after this line would split the statement and break the Podfile.
+  if (/,[ \t]*(#[^\n]*)?\r?\n?$/.test(swift[0])) {
+    return {
+      block,
+      warning:
+        'ios.inboxEnabled is true but the KlaviyoSwiftExtension pod in the notification service extension target spans ' +
+        `more than one line, so the Inbox pod was not added. Add ${inboxExtensionPodDeclaration(pin)} to the target yourself.`
+    };
+  }
+  const eol = swift[0].match(/\r?\n$/)?.[0] ?? '\n';
+  const swiftLine = swift[0].endsWith('\n') ? swift[0] : `${swift[0]}${eol}`;
+  return {
+    block: block.replace(SWIFT_EXTENSION_LINE, () => `${swiftLine}${swift[1]}${inboxExtensionPodDeclaration(pin)}${eol}`),
+    note: pin ? `Added the KlaviyoInboxExtension pod, pinned to ${pin}` : 'Added the KlaviyoInboxExtension pod'
+  };
+}
