@@ -20,6 +20,7 @@ export interface MockPropsOptions {
   notificationColor?: string;
   geofencingEnabled?: boolean;
   formsEnabled?: boolean;
+  inboxEnabled?: boolean;
   automaticPushTokenForwarding?: boolean;
   automaticPushOpenTracking?: boolean;
 }
@@ -56,6 +57,7 @@ export const createMockProps = (options: MockPropsOptions = {}): any => ({
   notificationColor: '#FF0000',
   geofencingEnabled: false,
   formsEnabled: true,
+  inboxEnabled: false,
   ...options,
 });
 
@@ -228,6 +230,7 @@ export interface MockIosPropsOptions {
   devTeam?: string;
   geofencingEnabled?: boolean;
   formsEnabled?: boolean;
+  inboxEnabled?: boolean;
   includeNotificationServiceExtension?: boolean;
   automaticPushTokenForwarding?: boolean;
 }
@@ -274,6 +277,7 @@ export const createMockIosProps = (options: MockIosPropsOptions = {}): any => ({
   devTeam: 'XXXXXXXXXX',
   geofencingEnabled: false,
   formsEnabled: true,
+  inboxEnabled: false,
   includeNotificationServiceExtension: true,
   ...options,
 }); 

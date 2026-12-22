@@ -61,6 +61,11 @@ export const validateAndroidConfig = (config: KlaviyoPluginProps['android'], pro
     throw new KlaviyoConfigError('Android formsEnabled must be a boolean');
   }
 
+  // Validate inboxEnabled
+  if (config.inboxEnabled !== undefined && typeof config.inboxEnabled !== 'boolean') {
+    throw new KlaviyoConfigError('Android inboxEnabled must be a boolean');
+  }
+
   // Validate notificationIconFilePath if provided
   if (config.notificationIconFilePath) {
     if (typeof config.notificationIconFilePath !== 'string') {
@@ -117,6 +122,11 @@ export const validateIosConfig = (config: KlaviyoPluginProps['ios']) => {
     throw new KlaviyoConfigError('iOS formsEnabled must be a boolean');
   }
 
+  // Validate inboxEnabled
+  if (config.inboxEnabled !== undefined && typeof config.inboxEnabled !== 'boolean') {
+    throw new KlaviyoConfigError('iOS inboxEnabled must be a boolean');
+  }
+
   // Validate automaticPushTokenForwarding
   if (config.automaticPushTokenForwarding !== undefined && typeof config.automaticPushTokenForwarding !== 'boolean') {
     throw new KlaviyoConfigError('iOS automaticPushTokenForwarding must be a boolean');
@@ -125,5 +135,15 @@ export const validateIosConfig = (config: KlaviyoPluginProps['ios']) => {
   // Validate includeNotificationServiceExtension
   if (config.includeNotificationServiceExtension !== undefined && typeof config.includeNotificationServiceExtension !== 'boolean') {
     throw new KlaviyoConfigError('iOS includeNotificationServiceExtension must be a boolean');
+  }
+
+  // iOS captures an inbox message in the notification service extension, so Inbox without the
+  // extension would store nothing. A warning, not an error: the app may add its own extension.
+  if (config.inboxEnabled === true && config.includeNotificationServiceExtension === false) {
+    KlaviyoLog.warn(
+      'iOS inboxEnabled is true but includeNotificationServiceExtension is false. The inbox captures ' +
+      'pushes in a notification service extension, so no messages are stored unless your own ' +
+      'extension calls KlaviyoInboxExtensionSDK.capture(userInfo:).'
+    );
   }
 };
