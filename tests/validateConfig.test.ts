@@ -1,4 +1,5 @@
 import { validateAndroidConfig, validateIosConfig } from '../plugin/support/validateConfig';
+import { KlaviyoLog } from '../plugin/support/logger';
 
 // Mock fs for notificationIconFilePath validation
 jest.mock('fs', () => ({
@@ -60,6 +61,32 @@ describe('validateConfig', () => {
 
       it('rejects number values', () => {
         expect(() => validateAndroidConfig({ formsEnabled: 0 as any })).toThrow('Android formsEnabled must be a boolean');
+      });
+    });
+
+    describe('inboxEnabled', () => {
+      it('accepts true', () => {
+        expect(() => validateAndroidConfig({ inboxEnabled: true })).not.toThrow();
+      });
+
+      it('accepts false', () => {
+        expect(() => validateAndroidConfig({ inboxEnabled: false })).not.toThrow();
+      });
+
+      it('accepts undefined (optional)', () => {
+        expect(() => validateAndroidConfig({ inboxEnabled: undefined })).not.toThrow();
+      });
+
+      it('accepts missing property', () => {
+        expect(() => validateAndroidConfig({})).not.toThrow();
+      });
+
+      it('rejects non-boolean values', () => {
+        expect(() => validateAndroidConfig({ inboxEnabled: 'true' as any })).toThrow('Android inboxEnabled must be a boolean');
+      });
+
+      it('rejects number values', () => {
+        expect(() => validateAndroidConfig({ inboxEnabled: 1 as any })).toThrow('Android inboxEnabled must be a boolean');
       });
     });
 
@@ -127,6 +154,60 @@ describe('validateConfig', () => {
   });
 
   describe('validateIosConfig', () => {
+    describe('inboxEnabled', () => {
+      afterEach(() => jest.restoreAllMocks());
+
+      // The logger may already be a mock, so count only this feature's warnings, not every call.
+      const inboxWarningsFrom = (warn: jest.SpyInstance) =>
+        warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('inboxEnabled'));
+
+      it('accepts true', () => {
+        expect(() => validateIosConfig({ badgeAutoclearing: true, codeSigningStyle: 'Automatic', inboxEnabled: true })).not.toThrow();
+      });
+
+      it('accepts false', () => {
+        expect(() => validateIosConfig({ badgeAutoclearing: true, codeSigningStyle: 'Automatic', inboxEnabled: false })).not.toThrow();
+      });
+
+      it('accepts undefined (optional)', () => {
+        expect(() => validateIosConfig({ badgeAutoclearing: true, codeSigningStyle: 'Automatic', inboxEnabled: undefined })).not.toThrow();
+      });
+
+      it('accepts missing property', () => {
+        expect(() => validateIosConfig({ badgeAutoclearing: true, codeSigningStyle: 'Automatic' })).not.toThrow();
+      });
+
+      it('rejects non-boolean values', () => {
+        expect(() => validateIosConfig({ badgeAutoclearing: true, codeSigningStyle: 'Automatic', inboxEnabled: 'true' as any })).toThrow('iOS inboxEnabled must be a boolean');
+      });
+
+      it('warns, without throwing, when the notification service extension is off', () => {
+        const warn = jest.spyOn(KlaviyoLog, 'warn').mockImplementation(() => undefined);
+        warn.mockClear();
+        expect(() =>
+          validateIosConfig({ badgeAutoclearing: true, codeSigningStyle: 'Automatic', inboxEnabled: true, includeNotificationServiceExtension: false })
+        ).not.toThrow();
+        const inboxWarnings = inboxWarningsFrom(warn);
+        expect(inboxWarnings).toHaveLength(1);
+        expect(inboxWarnings[0]).toContain('includeNotificationServiceExtension');
+      });
+
+      it('does not warn when the notification service extension is on', () => {
+        const warn = jest.spyOn(KlaviyoLog, 'warn').mockImplementation(() => undefined);
+        warn.mockClear();
+        validateIosConfig({ badgeAutoclearing: true, codeSigningStyle: 'Automatic', inboxEnabled: true, includeNotificationServiceExtension: true });
+        validateIosConfig({ badgeAutoclearing: true, codeSigningStyle: 'Automatic', inboxEnabled: true });
+        expect(inboxWarningsFrom(warn)).toHaveLength(0);
+      });
+
+      it('does not warn when Inbox is off, whatever the extension setting', () => {
+        const warn = jest.spyOn(KlaviyoLog, 'warn').mockImplementation(() => undefined);
+        warn.mockClear();
+        validateIosConfig({ badgeAutoclearing: true, codeSigningStyle: 'Automatic', inboxEnabled: false, includeNotificationServiceExtension: false });
+        expect(inboxWarningsFrom(warn)).toHaveLength(0);
+      });
+    });
+
     describe('geofencingEnabled', () => {
       it('accepts true', () => {
         expect(() => validateIosConfig({ badgeAutoclearing: true, codeSigningStyle: 'Automatic', projectVersion: '1', marketingVersion: '1.0', geofencingEnabled: true })).not.toThrow();

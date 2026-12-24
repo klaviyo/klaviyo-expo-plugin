@@ -100,6 +100,22 @@ export function needsLegacyPodsSource(version: string | undefined): boolean {
   return false;
 }
 
+/** The first native iOS SDK version that includes Mobile Inbox. */
+const FIRST_INBOX_VERSION: readonly [number, number, number] = [5, 8, 0];
+
+/**
+ * True when a native iOS SDK version includes Mobile Inbox. An unknown version counts as including it,
+ * because a warning about a version we could not read would be a guess.
+ */
+export function nativeSdkIncludesInbox(version: string | undefined): boolean {
+  if (!version) return true;
+  const parts = version.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    if (parts[i] !== FIRST_INBOX_VERSION[i]) return parts[i] > FIRST_INBOX_VERSION[i];
+  }
+  return true;
+}
+
 export interface LegacyPodsSourceDecision {
   /** The Klaviyo source URL to write, or undefined to write no Klaviyo source. */
   url: string | undefined;

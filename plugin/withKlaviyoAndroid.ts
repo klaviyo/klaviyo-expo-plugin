@@ -295,6 +295,22 @@ const withFormsGradleProperties: ConfigPlugin<KlaviyoPluginAndroidProps> = (conf
   });
 };
 
+/**
+ * Controls whether the Mobile Inbox module is included. Opt-in: the native SDK leaves it out unless
+ * `klaviyoIncludeInbox` is true. Android needs nothing else, the module captures pushes itself.
+ */
+const withInboxGradleProperties: ConfigPlugin<KlaviyoPluginAndroidProps> = (config, props) => {
+  const enabled = props.inboxEnabled ?? false;
+  return withGradleProperties(config, (config) => {
+    const key = 'klaviyoIncludeInbox';
+    config.modResults = config.modResults.filter(
+      (item) => !(item.type === 'property' && item.key === key)
+    );
+    config.modResults.push({ type: 'property', key, value: enabled.toString() });
+    return config;
+  });
+};
+
 const withKlaviyoAndroid: ConfigPlugin<KlaviyoPluginAndroidProps> = (config, props) => {
   const typedConfig = config as typeof config & { modResults: KlaviyoAndroidModResults };
   if (!typedConfig.modResults) typedConfig.modResults = {};
@@ -314,6 +330,7 @@ const withKlaviyoAndroid: ConfigPlugin<KlaviyoPluginAndroidProps> = (config, pro
     withKlaviyoPluginNameVersion,
     withLocationGradleProperties,
     withFormsGradleProperties,
+    withInboxGradleProperties,
   ].map(plugin => [plugin, props]));
 };
 
@@ -344,13 +361,13 @@ export const withKlaviyoPluginNameVersion: ConfigPlugin = config => {
     }
 
     setStringResource('klaviyo_sdk_plugin_name_override', 'klaviyo-expo');
-    setStringResource('klaviyo_sdk_plugin_version_override', '1.2.0');
+    setStringResource('klaviyo_sdk_plugin_version_override', '1.3.0');
 
     return config;
   });
 };
 
 // TEST ONLY exports
-export { withNotificationIcon, withNotificationManifest, mutateNotificationManifest, mutateAndroidManifest, withLocationGradleProperties, withFormsGradleProperties, withNotificationResources };
+export { withNotificationIcon, withNotificationManifest, mutateNotificationManifest, mutateAndroidManifest, withLocationGradleProperties, withFormsGradleProperties, withInboxGradleProperties, withNotificationResources };
 
 export default withKlaviyoAndroid; 

@@ -20,6 +20,7 @@
     - [Configuration](#geofencing-configuration)
     - [Requesting Permissions](#requesting-permissions)
   - [In-App Forms](#in-app-forms)
+  - [Mobile Inbox](#mobile-inbox)
   - [Example app](#example-app)
   - [Troubleshooting](#troubleshooting)
   - [License](#license)
@@ -151,6 +152,7 @@ npx expo prebuild
 | `android.notificationColor` | string | optional | Hex color for notification accent. Must be a valid hex value, e.g., `"#FF0000"` Default: `undefined` |
 | `android.geofencingEnabled` | boolean | optional | Controls whether the full location module (with geofencing and permissions) is included. When `false`, only the lightweight location-core module is included (no location permissions). Sets the `klaviyoIncludeLocation` gradle property. Default: `false` |
 | `android.formsEnabled` | boolean | optional | Controls whether the full forms module (in-app forms rendering with WebView) is included. When `false`, only the lightweight forms-core module is included. Sets the `klaviyoIncludeForms` gradle property. Default: `true` |
+| `android.inboxEnabled` | boolean | optional | Includes the Mobile Inbox module, which stores Klaviyo pushes on the device for your app to show. Requires `klaviyo-react-native-sdk` 2.9.0 or higher, older versions ignore it. Sets the `klaviyoIncludeInbox` gradle property. Default: `false` |
 | `android.automaticPushOpenTracking` | boolean | optional | Tracks notification opens automatically. Set to `false` to opt out and call `Klaviyo.handlePush(intent)` yourself. Default: `true` |
 | `android.automaticPushTokenForwarding` | boolean | optional | Forwards the FCM push token to Klaviyo. Leaving this unset keeps the native SDK's default (forwards a token only when FCM delivers one); set to `true` to additionally fetch the token at init/foreground, or `false` to disable forwarding entirely. Default: unset |
 | `ios.badgeAutoclearing` | boolean | optional | Enables automatic badge count clearing when app is opened. Default: `true` |
@@ -158,6 +160,7 @@ npx expo prebuild
 |`ios.devTeam`| string | optional| The 10-digit alphanumeric Apple Development Team ID associated with the necessary signing capabilities, provisioning profile, etc. Format: "XXXXXXXXXX" Default: `undefined`|
 |`ios.geofencingEnabled`| boolean | optional | Enables geofencing/location tracking support. When `true`, injects the necessary dependencies to set up registering for geofencing on app launch. When `false`, sets the `KLAVIYO_INCLUDE_LOCATION` Podfile ENV var to exclude the KlaviyoLocation pod. See [Geofencing](#geofencing) below. Default: `false` (geofencing disabled)|
 |`ios.formsEnabled`| boolean | optional | Controls whether the full forms module (in-app forms rendering with WebView) is included on iOS. When `false`, sets the `KLAVIYO_INCLUDE_FORMS` Podfile ENV var to exclude the module. Default: `true`|
+|`ios.inboxEnabled`| boolean | optional | Includes the Mobile Inbox module, which stores Klaviyo pushes on the device for your app to show. Requires `klaviyo-react-native-sdk` 2.9.0 or higher, older versions ignore it. Sets the `KLAVIYO_INCLUDE_INBOX` Podfile ENV var. iOS captures each push in the Notification Service Extension, so this needs `ios.includeNotificationServiceExtension` to stay `true` (the plugin warns if it is `false`). Default: `false`|
 |`ios.includeNotificationServiceExtension`| boolean | optional | Controls whether the Notification Service Extension (NSE) target is automatically set up. Set to `false` if you already have an NSE (e.g., from another SDK) to prevent conflicts — iOS only executes one NSE per app. Default: `true`|
 |`ios.automaticPushTokenForwarding`| boolean | optional | Forwards the APNs push token to Klaviyo automatically. Opt-in, because on iOS this relies on app-delegate swizzling. When `false`, call `Klaviyo.setPushToken(...)` yourself. Default: `false` |
 
@@ -534,6 +537,34 @@ By default, the full forms module is included on both platforms, which enables i
 ```
 
 When disabled on Android, only the lightweight `forms-core` module is included. On iOS, the `KLAVIYO_INCLUDE_FORMS` Podfile ENV var is set to `'false'`, which tells the RN SDK's podspec to exclude the KlaviyoForms pod dependency. The SDK will still function normally on both platforms, but any calls to forms APIs will no-op gracefully.
+
+## Mobile Inbox
+
+Mobile Inbox keeps the Klaviyo pushes delivered to a device in an on-device inbox, so your app can show them in its own UI. It is not included by default. To turn it on, set `inboxEnabled` for each platform you ship, then run prebuild again:
+
+```json
+{
+  "expo": {
+    "plugins": [
+      [
+        "klaviyo-expo-plugin",
+        {
+          "android": {
+            "inboxEnabled": true
+          },
+          "ios": {
+            "inboxEnabled": true
+          }
+        }
+      ]
+    ]
+  }
+}
+```
+
+On Android the plugin sets the `klaviyoIncludeInbox` gradle property, and nothing more is needed. On iOS the plugin sets the `KLAVIYO_INCLUDE_INBOX` Podfile ENV var and adds the `KlaviyoInboxExtension` pod to the Notification Service Extension it generates, whose code stores each push. That needs `ios.includeNotificationServiceExtension` to stay `true`. If you use your own extension instead, follow the iOS setup in the [React Native SDK's Mobile Inbox documentation](https://github.com/klaviyo/klaviyo-react-native-sdk#mobile-inbox) to add the capture call yourself.
+
+For fetching messages, updating their state and observing changes, see the [React Native SDK's Mobile Inbox documentation](https://github.com/klaviyo/klaviyo-react-native-sdk#mobile-inbox). The example app has an Inbox tab that shows a minimal implementation.
 
 ## Example app
 

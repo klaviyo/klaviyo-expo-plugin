@@ -1,4 +1,4 @@
-import { withLocationGradleProperties, withFormsGradleProperties } from '../plugin/withKlaviyoAndroid';
+import { withLocationGradleProperties, withFormsGradleProperties, withInboxGradleProperties } from '../plugin/withKlaviyoAndroid';
 import { createMockProps } from './utils/testHelpers';
 import { KlaviyoPluginAndroidProps } from '../plugin/types';
 
@@ -178,6 +178,57 @@ describe('Gradle Properties Plugins', () => {
         key: 'otherProperty',
         value: 'keep'
       });
+    });
+  });
+
+  describe('withInboxGradleProperties', () => {
+    it('sets klaviyoIncludeInbox to true when inboxEnabled is true', () => {
+      const config: any = { modResults: [] };
+      const result = withInboxGradleProperties(config, createMockProps({ inboxEnabled: true }));
+
+      expect(result.modResults).toContainEqual({ type: 'property', key: 'klaviyoIncludeInbox', value: 'true' });
+    });
+
+    it('sets klaviyoIncludeInbox to false when inboxEnabled is false', () => {
+      const config: any = { modResults: [] };
+      const result = withInboxGradleProperties(config, createMockProps({ inboxEnabled: false }));
+
+      expect(result.modResults).toContainEqual({ type: 'property', key: 'klaviyoIncludeInbox', value: 'false' });
+    });
+
+    it('defaults to false (opt-in) when inboxEnabled is undefined', () => {
+      const config: any = { modResults: [] };
+      const props = { logLevel: 1, notificationIconFilePath: undefined, notificationColor: undefined, formsEnabled: true } as KlaviyoPluginAndroidProps;
+      const result = withInboxGradleProperties(config, props);
+
+      expect(result.modResults).toContainEqual({ type: 'property', key: 'klaviyoIncludeInbox', value: 'false' });
+    });
+
+    it('removes an existing klaviyoIncludeInbox property before adding the new one', () => {
+      const config: any = {
+        modResults: [
+          { type: 'property', key: 'klaviyoIncludeInbox', value: 'true' },
+          { type: 'property', key: 'otherProperty', value: 'kept' }
+        ]
+      };
+      const result = withInboxGradleProperties(config, createMockProps({ inboxEnabled: false }));
+
+      const inbox = result.modResults.filter((item: any) => item.key === 'klaviyoIncludeInbox');
+      expect(inbox).toEqual([{ type: 'property', key: 'klaviyoIncludeInbox', value: 'false' }]);
+      expect(result.modResults).toContainEqual({ type: 'property', key: 'otherProperty', value: 'kept' });
+    });
+
+    it('leaves the location and forms properties alone', () => {
+      const config: any = {
+        modResults: [
+          { type: 'property', key: 'klaviyoIncludeLocation', value: 'true' },
+          { type: 'property', key: 'klaviyoIncludeForms', value: 'false' }
+        ]
+      };
+      const result = withInboxGradleProperties(config, createMockProps({ inboxEnabled: true }));
+
+      expect(result.modResults).toContainEqual({ type: 'property', key: 'klaviyoIncludeLocation', value: 'true' });
+      expect(result.modResults).toContainEqual({ type: 'property', key: 'klaviyoIncludeForms', value: 'false' });
     });
   });
 

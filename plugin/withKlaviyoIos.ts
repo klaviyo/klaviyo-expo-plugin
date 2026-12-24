@@ -5,8 +5,8 @@ import * as fs from 'fs';
 import { FileManager } from './support/fileManager';
 import { KlaviyoLog } from './support/logger';
 import { getPluginRoot } from './support/pluginResolver';
-import { resolveLegacyPodsSource, resolveExtensionPodPin } from './support/legacyPodsSource';
-import { extensionPodDeclaration, updateExtensionPod } from './support/extensionPod';
+import { resolveLegacyPodsSource, resolveExtensionPodPin, readNativeSdkVersion, nativeSdkIncludesInbox } from './support/legacyPodsSource';
+import { extensionPodDeclaration, updateExtensionPod, inboxExtensionPodDeclaration, updateInboxExtensionPod } from './support/extensionPod';
 
 /**
  * Version helpers come straight from @expo/config-plugins rather than being reimplemented here.
@@ -256,10 +256,11 @@ const withGeofencingBackgroundMode: ConfigPlugin<KlaviyoPluginIosProps> = (confi
 
 /**
  * Writes explicit ENV vars to the top of the Podfile so the podspec and the RN SDK
- * can conditionally include KlaviyoLocation and KlaviyoForms.
+ * can conditionally include KlaviyoLocation, KlaviyoForms and KlaviyoInbox.
  *
  * - KLAVIYO_INCLUDE_LOCATION: 'true' when geofencingEnabled (default false, opt-in)
  * - KLAVIYO_INCLUDE_FORMS:    'true' when formsEnabled    (default true, opt-out)
+ * - KLAVIYO_INCLUDE_INBOX:    'true' when inboxEnabled    (default false, opt-in)
  */
 const withKlaviyoPodfileEnvVars: ConfigPlugin<KlaviyoPluginIosProps> = (config, props) => {
   return withDangerousMod(config, [
@@ -271,8 +272,9 @@ const withKlaviyoPodfileEnvVars: ConfigPlugin<KlaviyoPluginIosProps> = (config, 
       try {
         let podfileContent = await FileManager.readFile(podfilePath);
 
-        // Remove any existing Klaviyo env vars (idempotent)
-        podfileContent = podfileContent.replace(/ENV\['KLAVIYO_INCLUDE_(?:LOCATION|FORMS)'\]\s*=\s*'[^']*'\n?/g, '');
+        // Remove any existing Klaviyo env vars (idempotent). Anchored to the start of a line so a commented-out
+        // assignment is kept: matching inside the comment would drop its newline and comment out the next line.
+        podfileContent = podfileContent.replace(/^[ \t]*ENV\['KLAVIYO_INCLUDE_(?:LOCATION|FORMS|INBOX)'\][ \t]*=[ \t]*'[^']*'[ \t]*(?:\r?\n)?/gm, '');
 
         // Legacy CocoaPods path, removed at the May 2027 sunset (MAGE-1879); SPM for Expo is MAGE-1420. Grep MAGE-1879
         // for every piece: this block, the extension pod pin (support/extensionPod.ts) and the README section.
@@ -305,14 +307,16 @@ const withKlaviyoPodfileEnvVars: ConfigPlugin<KlaviyoPluginIosProps> = (config, 
 
         const locationVal = (props.geofencingEnabled ?? false) ? 'true' : 'false';
         const formsVal = (props.formsEnabled ?? true) ? 'true' : 'false';
+        const inboxVal = (props.inboxEnabled ?? false) ? 'true' : 'false';
 
         const envVars = [
           `ENV['KLAVIYO_INCLUDE_LOCATION'] = '${locationVal}'`,
           `ENV['KLAVIYO_INCLUDE_FORMS'] = '${formsVal}'`,
+          `ENV['KLAVIYO_INCLUDE_INBOX'] = '${inboxVal}'`,
         ];
 
         podfileContent = legacyPodsBlock + envVars.join('\n') + '\n' + podfileContent;
-        KlaviyoLog.log(`Set Podfile ENV vars: KLAVIYO_INCLUDE_LOCATION=${locationVal}, KLAVIYO_INCLUDE_FORMS=${formsVal}`);
+        KlaviyoLog.log(`Set Podfile ENV vars: KLAVIYO_INCLUDE_LOCATION=${locationVal}, KLAVIYO_INCLUDE_FORMS=${formsVal}, KLAVIYO_INCLUDE_INBOX=${inboxVal}`);
 
         await FileManager.writeFile(podfilePath, podfileContent);
       } catch (err) {
@@ -327,7 +331,8 @@ const withKlaviyoPodfileEnvVars: ConfigPlugin<KlaviyoPluginIosProps> = (config, 
 /**
  * Adds necessary Klaviyo pods to the Podfile setup.
  */
-const withKlaviyoPodfile: ConfigPlugin<KlaviyoPluginIosProps> = (config) => {
+const withKlaviyoPodfile: ConfigPlugin<KlaviyoPluginIosProps> = (config, props) => {
+  const inboxEnabled = props.inboxEnabled ?? false;
   return withDangerousMod(config, [
     'ios',
     async config => {
@@ -350,10 +355,16 @@ const withKlaviyoPodfile: ConfigPlugin<KlaviyoPluginIosProps> = (config) => {
         // Pin the extension pod to the exact native version klaviyo-react-native-sdk pins for the app, so the
         // two never differ. Unversioned when that version can't be read or isn't an exact release.
         const extensionPin = resolveExtensionPodPin(config.modRequest.projectRoot);
+        if (inboxEnabled && !nativeSdkIncludesInbox(readNativeSdkVersion(config.modRequest.projectRoot))) {
+          KlaviyoLog.warn(
+            'ios.inboxEnabled is true, but the installed klaviyo-react-native-sdk pins a native iOS SDK older than 5.8.0, ' +
+              'which does not include Mobile Inbox. Upgrade klaviyo-react-native-sdk to a release that includes it.'
+          );
+        }
         const podInsertion = `
   target 'KlaviyoNotificationServiceExtension' do
     ${usesFrameworks ? `use_frameworks!${linkageType ? ` :linkage => ${linkageType}` : ''}` : ''}
-    ${extensionPodDeclaration(extensionPin)}
+    ${extensionPodDeclaration(extensionPin)}${inboxEnabled ? `\n    ${inboxExtensionPodDeclaration(extensionPin)}` : ''}
   end
   `;
         // Ruby accepts either quote style, and both patterns anchor to their keyword at a
@@ -367,24 +378,38 @@ const withKlaviyoPodfile: ConfigPlugin<KlaviyoPluginIosProps> = (config) => {
 
         if (!nseBlock) {
           await FileManager.writeFile(`${iosRoot}/Podfile`, `${podfile}\n${podInsertion}`);
-        } else if (!/^[ \t]*pod\s+['"]KlaviyoSwiftExtension['"]/m.test(nseBlock[2])) {
-          KlaviyoLog.warn(
-            `The ${NSE_TARGET_NAME} target exists in the Podfile but declares no ` +
-              `KlaviyoSwiftExtension pod. Add ${extensionPodDeclaration(extensionPin)} to it, or remove the ` +
-              'target and re-run prebuild, so rich push notifications work.'
-          );
         } else {
-          // Declared already. Only a line the plugin wrote is updated (the bare unversioned one earlier
-          // versions wrote, or one carrying the plugin's marker). A version the consumer chose is left as written.
-          const update = updateExtensionPod(nseBlock[0], extensionPin);
-          if (update.warning) KlaviyoLog.warn(update.warning);
-          if (update.block !== nseBlock[0]) {
+          let block = nseBlock[0];
+          const notes: string[] = [];
+
+          if (!/^[ \t]*pod\s+['"]KlaviyoSwiftExtension['"]/m.test(nseBlock[2])) {
+            KlaviyoLog.warn(
+              `The ${NSE_TARGET_NAME} target exists in the Podfile but declares no ` +
+                `KlaviyoSwiftExtension pod. Add ${extensionPodDeclaration(extensionPin)} to it, or remove the ` +
+                'target and re-run prebuild, so rich push notifications work.'
+            );
+          } else {
+            // Declared already. Only a line the plugin wrote is updated (the bare unversioned one earlier
+            // versions wrote, or one carrying the plugin's marker). A version the consumer chose is left as written.
+            const update = updateExtensionPod(block, extensionPin);
+            if (update.warning) KlaviyoLog.warn(update.warning);
+            block = update.block;
+            if (update.note) notes.push(update.note);
+          }
+
+          // The Inbox pod follows ios.inboxEnabled: added when on, and removed, only if the plugin wrote it, when off.
+          const inbox = updateInboxExtensionPod(block, inboxEnabled, extensionPin);
+          if (inbox.warning) KlaviyoLog.warn(inbox.warning);
+          block = inbox.block;
+          if (inbox.note) notes.push(inbox.note);
+
+          if (block !== nseBlock[0]) {
             const start = nseBlock.index ?? 0;
             await FileManager.writeFile(
               `${iosRoot}/Podfile`,
-              podfile.slice(0, start) + update.block + podfile.slice(start + nseBlock[0].length)
+              podfile.slice(0, start) + block + podfile.slice(start + nseBlock[0].length)
             );
-            if (update.note) KlaviyoLog.log(update.note);
+            notes.forEach((note) => KlaviyoLog.log(note));
           }
         }
       } catch (err) {
