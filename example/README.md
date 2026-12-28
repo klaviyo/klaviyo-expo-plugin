@@ -112,16 +112,15 @@ Join our community of developers creating universal apps.
 
 This development-only demo uses the React Native SDK's public
 [`registerAuthTokenProvider` API](https://github.com/klaviyo/klaviyo-react-native-sdk#personalized-forms-authentication).
-It requires SDK 2.6.0 (native Android 4.6.0 and iOS 5.5.0) and personalized forms
-enablement for your Klaviyo account. No JWT option or bridge is needed in the Expo plugin.
-The example pins the published React Native SDK `2.6.0` package.
+It requires SDK 2.6.0 (native Android 4.6.0 and iOS 5.5.0). No JWT option or bridge is
+needed in the Expo plugin. The example pins the published React Native SDK `2.6.0` package.
 
 1. Install the parent plugin dependencies and run `npm run build` from the repository root.
    Install the example dependencies, then create a new development build for your platform.
    Expo Go cannot load the native Klaviyo SDK. Rebuild after changing SDK versions.
-2. In Klaviyo, enable personalized forms for the account and publish a mobile in-app
-   form with personalized content, targeting the test profile and the **Added to Cart**
-   event. Check its targeting, timing, and display-frequency settings before each run.
+2. In Klaviyo, publish a mobile in-app form with personalized content, targeting the
+   test profile and the **Added to Cart** event. Check its targeting, timing, and
+   display-frequency settings before each run.
 3. On **Profile**, initialize with that account's public API key. Enter the email
    corresponding to the JWT's `email` claim and tap **Save Profile**.
 4. Obtain a JWT from your trusted backend, signed for that account with valid `iat`
