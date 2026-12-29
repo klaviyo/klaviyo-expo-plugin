@@ -112,20 +112,19 @@ Join our community of developers creating universal apps.
 
 This development-only demo uses the React Native SDK's public
 [`registerAuthTokenProvider` API](https://github.com/klaviyo/klaviyo-react-native-sdk#personalized-forms-authentication).
-It requires SDK 2.6.0 (native Android 4.6.0 and iOS 5.5.0) and personalized forms
-enablement for your Klaviyo account. No JWT option or bridge is needed in the Expo plugin.
-The example pins the published React Native SDK `2.6.0` package.
+It requires SDK 2.6.0 (native Android 4.6.0 and iOS 5.5.0). No JWT option or bridge is
+needed in the Expo plugin. The example pins the published React Native SDK `2.6.0` package.
 
 1. Install the parent plugin dependencies and run `npm run build` from the repository root.
    Install the example dependencies, then create a new development build for your platform.
    Expo Go cannot load the native Klaviyo SDK. Rebuild after changing SDK versions.
-2. In Klaviyo, enable personalized forms for the account and publish a mobile in-app
-   form with personalized content, targeting the test profile and the **Added to Cart**
-   event. Check its targeting, timing, and display-frequency settings before each run.
+2. In Klaviyo, publish a mobile in-app form with personalized content, targeting the
+   test profile and the **Added to Cart** event. Check its targeting, timing, and
+   display-frequency settings before each run.
 3. On **Profile**, initialize with that account's public API key. Enter the email
    corresponding to the JWT's `email` claim and tap **Save Profile**.
-4. Obtain a JWT from your trusted backend, signed for that account with valid `iat`
-   and `exp` claims. Paste the raw token (without a `Bearer` prefix) into **Paste raw JWT**,
+4. Obtain a client token from your trusted backend, which gets it from Klaviyo through
+   OAuth token exchange for that profile. Paste the raw token (without a `Bearer` prefix) into **Paste raw JWT**,
    tap **Set**, then enable **Enable JWT provider**. The field clears after assignment;
    the assigned token remains in memory only and is never logged or persisted.
 5. On **Forms**, tap **Register for In-App Forms**, then **Track Added to Cart**.
@@ -151,7 +150,8 @@ Dismiss an open form before changing users, since its token remains valid until 
 This is a manual testing tool, not a production auth integration. It returns the same
 assigned JWT until you replace it, so it cannot refresh an expired token. Production
 providers should fetch a fresh JWT for the current signed-in user on each invocation,
-keep signing credentials on the server, and follow the SDK's provider requirements.
+keep your OAuth client secret and server token on the server, and follow the SDK's
+provider requirements.
 
 ## Continuous deployment
 

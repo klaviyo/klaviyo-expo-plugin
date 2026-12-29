@@ -20,6 +20,7 @@
     - [Configuration](#geofencing-configuration)
     - [Requesting Permissions](#requesting-permissions)
   - [In-App Forms](#in-app-forms)
+    - [Personalized Forms](#personalized-forms)
   - [Mobile Inbox](#mobile-inbox)
   - [Example app](#example-app)
   - [Troubleshooting](#troubleshooting)
@@ -537,6 +538,27 @@ By default, the full forms module is included on both platforms, which enables i
 ```
 
 When disabled on Android, only the lightweight `forms-core` module is included. On iOS, the `KLAVIYO_INCLUDE_FORMS` Podfile ENV var is set to `'false'`, which tells the RN SDK's podspec to exclude the KlaviyoForms pod dependency. The SDK will still function normally on both platforms, but any calls to forms APIs will no-op gracefully.
+
+### Personalized Forms
+
+> Personalized forms require `klaviyo-react-native-sdk` `2.6.0` or later (native Android SDK `4.6.0` and iOS SDK `5.5.0`).
+
+Personalized In-App Forms show content from the signed-in user's Klaviyo profile. Your app proves who the user is with a JSON Web Token (JWT).
+
+To set up personalization, see [Set up authentication for dynamic content in forms](https://developers.klaviyo.com/en/docs/set_up_authentication_for_dynamic_content_in_forms) for the OAuth and token endpoint setup, and [How to add dynamic content to a form](https://help.klaviyo.com/hc/en-us/articles/60520185362971) for building the form.
+
+The plugin needs no extra props for personalization. Keep `formsEnabled` at its default (`true`), then register a token provider with the React Native SDK after initializing it:
+
+```typescript
+import { Klaviyo } from 'klaviyo-react-native-sdk';
+
+Klaviyo.registerAuthTokenProvider(async () => {
+  // Replace with your own call. Apply a timeout to the request.
+  return await authService.fetchKlaviyoJWT();
+});
+```
+
+On logout, call `Klaviyo.resetProfile()`. For the provider requirements, see the [React Native SDK's Personalized Forms Authentication documentation](https://github.com/klaviyo/klaviyo-react-native-sdk#personalized-forms-authentication). The [example app](./example/README.md#personalized-forms-with-a-pasted-jwt) has a pasted-JWT demo.
 
 ## Mobile Inbox
 
