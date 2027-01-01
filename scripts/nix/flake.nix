@@ -12,7 +12,6 @@
       devShells.x86_64-linux.default = pkgs.mkShellNoCC {
         packages = with pkgs; [
           curl
-          nodejs_22
           unzip
         ];
 
@@ -28,21 +27,26 @@
           export ANDROID_HOME="''${ANDROID_HOME:-$KLAVIYO_TOOLS_DIR/android-sdk}"
           unset ANDROID_SDK_ROOT
 
+          repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+          android_version() { sed -n "s/^$1 *= *\"\([^\"]*\)\".*/\1/p" "$repo_root/example/node_modules/react-native/gradle/libs.versions.toml"; }
+
           npm_ci_if_changed() (
             cd "$1" &&
               { sha256sum --check --status node_modules/.nix-npm-lock 2>/dev/null ||
                 { npm ci --no-audit --no-fund && sha256sum package-lock.json > node_modules/.nix-npm-lock; }; }
           )
 
-          if bash ${./setup-android.sh} "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1" &&
-            npm_ci_if_changed . >&2 &&
-            npm_ci_if_changed example >&2; then
+          if node_bin="$(bash ${./setup-node.sh} "$repo_root/.nvmrc")" &&
+            export PATH="$node_bin:$PATH" &&
+            npm_ci_if_changed "$repo_root" >&2 &&
+            npm_ci_if_changed "$repo_root/example" >&2 &&
+            bash ${./setup-android.sh} "platform-tools" "platforms;android-$(android_version compileSdk)" "build-tools;$(android_version buildTools)" "ndk;$(android_version ndkVersion)"; then
             export JAVA_HOME="$KLAVIYO_TOOLS_DIR/jdk"
             export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
           else
             export NIX_FLAKE_SHELLHOOK_FAILED=1
           fi
-          unset -f npm_ci_if_changed
+          unset -f npm_ci_if_changed android_version
         '';
       };
     };
